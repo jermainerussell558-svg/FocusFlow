@@ -1,0 +1,109 @@
+package com.example.focusflow.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import java.time.LocalDate
+import java.time.ZoneId
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimerScreen(vm: TimerViewModel = viewModel()) {
+    val state by vm.state.collectAsState()
+    val tasks by vm.tasks.collectAsState()
+    val sessions by vm.sessions.collectAsState()
+    var menuOpen by remember { mutableStateOf(false) }
+
+    // Today's totals, from the saved focus sessions.
+    val startOfDay = remember {
+        LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
+    val today = sessions.filter { it.startedAt >= startOfDay }
+    val todayMinutes = today.sumOf { it.durationSeconds } / 60
+
+    val phaseTotal = (if (state.phase == Phase.FOCUS) state.focusMinutes else state.breakMinutes) * 60
+    val fraction = if (phaseTotal == 0) 0f
+                   else (1f - state.remainingSeconds.toFloat() / phaseTotal).coerceIn(0f, 1f)
+    val selectedTitle = tasks.firstOrNull { it.id == state.taskId }?.title ?: "No task selected"
+
+    Scaffold(topBar = { TopAppBar(title = { Text("Focus timer") }) }) { padding ->
+        Column(
+            Modifier.padding(padding).fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Text(
+                if (state.phase == Phase.FOCUS) "Focus" else "Break",
+                style = MaterialTheme.typography.titleLarge
+            )
+            Text(
+                "%02d:%02d".format(state.remainingSeconds / 60, state.remainingSeconds % 60),
+                style = MaterialTheme.typography.displayLarge
+            )
+
+            // Simple progress bar: a grey track with a coloured bar on top.
+            Box(
+                Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Box(
+                    Modifier.fillMaxWidth(fraction).fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+            }
+
+            // Choose which task this session is for.
+            Box {
+                OutlinedButton(onClick = { menuOpen = true }, enabled = !state.running) {
+                    Text(selectedTitle)
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("No task") },
+                        onClick = { vm.selectTask(null); menuOpen = false }
+                    )
+                    tasks.forEach { task ->
+                        DropdownMenuItem(
+                            text = { Text(task.title) },
+                            onClick = { vm.selectTask(task.id); menuOpen = false }
+                        )
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = { vm.start() }, enabled = !state.running) { Text("Start") }
+                OutlinedButton(onClick = { vm.reset() }) { Text("Reset") }
+            }
+
+            DurationRow("Focus", state.focusMinutes, !state.running,
+                onMinus = { vm.adjustFocus(-1) }, onPlus = { vm.adjustFocus(1) })
+            DurationRow("Break", state.breakMinutes, !state.running,
+                onMinus = { vm.adjustBreak(-1) }, onPlus = { vm.adjustBreak(1) })
+
+            Text(
+                "Today: ${today.size} session(s), $todayMinutes min focused",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun DurationRow(
+    label: String, minutes: Int, enabled: Boolean, onMinus: () -> Unit, onPlus: () -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("$label: $minutes min", style = MaterialTheme.typography.bodyLarge)
+        OutlinedButton(onClick = onMinus, enabled = enabled) { Text("\u2212") }
+        OutlinedButton(onClick = onPlus, enabled = enabled) { Text("+") }
+    }
+}
