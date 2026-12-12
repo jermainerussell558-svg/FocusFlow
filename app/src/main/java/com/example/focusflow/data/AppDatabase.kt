@@ -7,10 +7,10 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-// version 5: tasks.subtasks (steps of a task)
+// version 6: tasks.archived (the Archive)
 @Database(
     entities = [Task::class, FocusSession::class, TaskLabel::class],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -53,6 +53,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Adds the Archive flag. Existing tasks are simply not archived.
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN archived INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         // The labels every user starts with. They can add or delete their own.
         private fun seedLabels(db: SupportSQLiteDatabase) {
             val now = System.currentTimeMillis()
@@ -77,7 +84,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "focusflow.db"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) { seedLabels(db) }
                     })

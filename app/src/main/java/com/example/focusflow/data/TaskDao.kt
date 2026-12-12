@@ -20,6 +20,18 @@ interface TaskDao {
     @Query("DELETE FROM tasks")
     suspend fun clearAll()
 
+    // The Recycle bin: tasks that were deleted but can still be restored.
+    @Query("SELECT * FROM tasks WHERE deleted = 1 ORDER BY updatedAt DESC")
+    fun observeDeleted(): Flow<List<Task>>
+
+    // Tasks the AI daily planner may use.
+    @Query("SELECT * FROM tasks WHERE deleted = 0 AND archived = 0 AND isDone = 0")
+    suspend fun getOpenTasks(): List<Task>
+
+    // Items left in the Recycle bin for 30 days are removed for good.
+    @Query("DELETE FROM tasks WHERE deleted = 1 AND updatedAt < :cutoff")
+    suspend fun purgeDeletedBefore(cutoff: Long)
+
     @Insert suspend fun insert(task: Task): Long
     @Update suspend fun update(task: Task)
     @Delete suspend fun delete(task: Task)

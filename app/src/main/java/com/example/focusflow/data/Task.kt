@@ -20,7 +20,8 @@ data class Task(
     val cloudId: String = UUID.randomUUID().toString(),   // the same task has the same id on every device
     val updatedAt: Long = System.currentTimeMillis(),     // last-edit-wins when syncing
     val deleted: Boolean = false,    // "soft delete": hidden, but still known so deletions can sync
-    val subtasks: String = ""        // the steps of this task, stored as JSON text
+    val subtasks: String = "",       // the steps of this task, stored as JSON text
+    val archived: Boolean = false    // hidden from the main list but kept in the Archive
 )
 
 // One step of a task.

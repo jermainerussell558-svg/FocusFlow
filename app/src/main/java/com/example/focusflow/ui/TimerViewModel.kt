@@ -37,7 +37,7 @@ class TimerViewModel(app: Application) : AndroidViewModel(app) {
 
     // Only unfinished tasks can be picked for a focus session.
     val tasks: StateFlow<List<Task>> = db.taskDao().observeAll()
-        .map { list -> list.filter { !it.isDone } }
+        .map { list -> list.filter { !it.isDone && !it.archived } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val sessions: StateFlow<List<FocusSession>> = db.focusSessionDao().observeAll()

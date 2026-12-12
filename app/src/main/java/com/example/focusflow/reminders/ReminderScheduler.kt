@@ -19,7 +19,7 @@ object ReminderScheduler {
         val due = task.dueDate
 
         // No reminder needed for finished tasks or tasks without a due date.
-        if (task.isDone || due == null) {
+        if (task.isDone || task.archived || due == null) {
             wm.cancelUniqueWork(workName(task.id))
             return
         }

@@ -81,6 +81,13 @@ import com.example.focusflow.data.Subtask
 import com.example.focusflow.data.subtaskList
 import com.example.focusflow.data.toJsonString
 import kotlinx.coroutines.withTimeout
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -122,9 +129,24 @@ private fun priorityToLabel(priority: Int): String = when (priority) {
     else -> ""
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+// The Tasks tab can show the list, the Archive, the Recycle bin or the daily planner.
+enum class TasksPage { LIST, ARCHIVE, BIN, PLANNER }
+
 @Composable
 fun TaskListScreen(vm: TaskViewModel = viewModel()) {
+    var page by rememberSaveable { mutableStateOf(TasksPage.LIST) }
+    BackHandler(enabled = page != TasksPage.LIST) { page = TasksPage.LIST }
+    when (page) {
+        TasksPage.LIST -> TaskListContent(vm) { page = it }
+        TasksPage.ARCHIVE -> ArchiveScreen(onBack = { page = TasksPage.LIST }, vm = vm)
+        TasksPage.BIN -> RecycleBinScreen(onBack = { page = TasksPage.LIST }, vm = vm)
+        TasksPage.PLANNER -> PlannerScreen(onBack = { page = TasksPage.LIST })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TaskListContent(vm: TaskViewModel, onOpen: (TasksPage) -> Unit) {
     val tasks by vm.tasks.collectAsState()
     val labels by vm.labels.collectAsState()
     val filter by vm.filter.collectAsState()
@@ -133,6 +155,7 @@ fun TaskListScreen(vm: TaskViewModel = viewModel()) {
     var showDialog by remember { mutableStateOf(false) }
     var showAi by remember { mutableStateOf(false) }
     var showLabels by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     val colorOf = labels.associate { it.name to Color(it.color) }
     val query by vm.query.collectAsState()
     val snackbar = remember { SnackbarHostState() }
@@ -149,6 +172,26 @@ fun TaskListScreen(vm: TaskViewModel = viewModel()) {
                     }
                     IconButton(onClick = { showLabels = true }) {
                         Icon(Icons.AutoMirrored.Filled.Label, contentDescription = "Manage labels")
+                    }
+                    IconButton(onClick = { onOpen(TasksPage.PLANNER) }) {
+                        Icon(Icons.Default.DateRange, contentDescription = "Plan my day")
+                    }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "More")
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Archive") },
+                                leadingIcon = { Icon(Icons.Default.Archive, contentDescription = null) },
+                                onClick = { menuOpen = false; onOpen(TasksPage.ARCHIVE) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Recycle bin") },
+                                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                                onClick = { menuOpen = false; onOpen(TasksPage.BIN) }
+                            )
+                        }
                     }
                 }
             )
@@ -212,6 +255,13 @@ fun TaskListScreen(vm: TaskViewModel = viewModel()) {
                             onToggle = { vm.toggleDone(task) },
                             onToggleSub = { vm.toggleSubtask(task, it) },
                             onEdit = { editing = task; showDialog = true },
+                            onArchive = {
+                                vm.archive(task)
+                                scope.launch {
+                                    val result = snackbar.showSnackbar("Task archived", actionLabel = "Undo")
+                                    if (result == SnackbarResult.ActionPerformed) vm.unarchive(task)
+                                }
+                            },
                             onDelete = {
                                 vm.delete(task)
                                 scope.launch {
@@ -285,7 +335,8 @@ private fun LabelPill(name: String, color: Color) {
 @Composable
 private fun TaskCard(
     task: Task, colorOf: Map<String, Color>,
-    onToggle: () -> Unit, onToggleSub: (Int) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit
+    onToggle: () -> Unit, onToggleSub: (Int) -> Unit, onEdit: () -> Unit,
+    onArchive: () -> Unit, onDelete: () -> Unit
 ) {
     val overdue = isOverdue(task)
     ElevatedCard(
@@ -343,6 +394,9 @@ private fun TaskCard(
                         Text(formatDateTime(due), style = MaterialTheme.typography.labelSmall, color = tint)
                     }
                 }
+            }
+            IconButton(onClick = onArchive) {
+                Icon(Icons.Default.Archive, contentDescription = "Archive task")
             }
             IconButton(onClick = onDelete) {
                 Icon(Icons.Default.Delete, contentDescription = "Delete task")

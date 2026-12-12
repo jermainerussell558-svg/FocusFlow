@@ -67,6 +67,17 @@ object SyncManager {
         requestSync(context)
     }
 
+    // "Delete forever": also remove the task's copy from the cloud (best effort).
+    fun purge(context: Context, cloudId: String) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        scope.launch {
+            runCatching {
+                FirebaseFirestore.getInstance().collection("users").document(uid)
+                    .collection("tasks").document(cloudId).delete().awaitFirebase()
+            }
+        }
+    }
+
     private suspend fun runOnce(ctx: Context) {
         val user = FirebaseAuth.getInstance().currentUser ?: return   // not signed in: nothing to do
         _state.value = _state.value.copy(syncing = true, error = null)
@@ -243,7 +254,7 @@ object SyncManager {
     private fun Task.toMap(): Map<String, Any?> = mapOf(
         "title" to title, "priority" to priority, "isDone" to isDone,
         "dueDate" to dueDate, "createdAt" to createdAt, "completedAt" to completedAt,
-        "labels" to labels, "subtasks" to subtasks, "updatedAt" to updatedAt, "deleted" to deleted
+        "labels" to labels, "subtasks" to subtasks, "archived" to archived, "updatedAt" to updatedAt, "deleted" to deleted
     )
 
     private fun DocumentSnapshot.toTask(): Task? {
@@ -257,6 +268,7 @@ object SyncManager {
             completedAt = getLong("completedAt"),
             labels = getString("labels") ?: "",
         subtasks = getString("subtasks") ?: "",
+        archived = getBoolean("archived") ?: false,
             cloudId = id,
             updatedAt = getLong("updatedAt") ?: 0L,
             deleted = getBoolean("deleted") ?: false
