@@ -1,6 +1,7 @@
 package com.example.focusflow.ui
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.focusflow.data.AppDatabase
@@ -20,6 +21,17 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class TaskFilter(val label: String) { ALL("All"), ACTIVE("Active"), DONE("Done") }
+
+enum class SortMode(val label: String) {
+    SMART("Smart order"),
+    NAME_ASC("Name A\u2013Z"), NAME_DESC("Name Z\u2013A"),
+    MODIFIED_NEW("Modified: newest first"), MODIFIED_OLD("Modified: oldest first"),
+    CREATED_NEW("Created: newest first"), CREATED_OLD("Created: oldest first")
+}
+
+enum class ViewMode { LIST, GRID, DETAIL }
+
+private data class ListOptions(val status: TaskFilter, val label: String?, val query: String, val sort: SortMode)
 
 class TaskViewModel(app: Application) : AndroidViewModel(app) {
     private val appContext = app.applicationContext
@@ -48,27 +60,115 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
 
     // Re-runs whenever tasks, labels or either filter change.
     // Order: unfinished first, then by the heaviest label's importance, then newest.
+    private val prefs = appContext.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE)
+
+    // How the list is sorted and shown. Both choices are remembered.
+    private val _sort = MutableStateFlow(
+        runCatching { SortMode.valueOf(prefs.getString("sort_mode", null) ?: "SMART") }.getOrDefault(SortMode.SMART)
+    )
+    val sort: StateFlow<SortMode> = _sort
+
+    private val _view = MutableStateFlow(
+        runCatching { ViewMode.valueOf(prefs.getString("view_mode", null) ?: "DETAIL") }.getOrDefault(ViewMode.DETAIL)
+    )
+    val view: StateFlow<ViewMode> = _view
+
+    private val options = combine(_filter, _labelFilter, _query, _sort) { status, label, query, sort ->
+        ListOptions(status, label, query, sort)
+    }
+
     val tasks: StateFlow<List<Task>> = combine(
-        dao.observeAll(), labelDao.observeAll(), _filter, _labelFilter, _query
-    ) { list, allLabels, status, labelName, q ->
+        dao.observeAll(), labelDao.observeAll(), options
+    ) { list, allLabels, o ->
         val weightOf = allLabels.associate { it.name to it.weight }
-        list
+        val shown = list
             .filter { !it.archived }
             .filter {
-                when (status) {
+                when (o.status) {
                     TaskFilter.ALL -> true
                     TaskFilter.ACTIVE -> !it.isDone
                     TaskFilter.DONE -> it.isDone
                 }
             }
-            .filter { labelName == null || labelName in it.labelList() }
-            .filter { q.isBlank() || it.title.contains(q, ignoreCase = true) }
-            .sortedWith(
+            .filter { o.label == null || o.label in it.labelList() }
+            .filter { o.query.isBlank() || it.title.contains(o.query, ignoreCase = true) }
+        when (o.sort) {
+            SortMode.SMART -> shown.sortedWith(
                 compareBy<Task> { it.isDone }
                     .thenByDescending { t -> t.labelList().maxOfOrNull { weightOf[it] ?: 1 } ?: 1 }
                     .thenByDescending { it.createdAt }
             )
+            SortMode.NAME_ASC -> shown.sortedBy { it.title.lowercase() }
+            SortMode.NAME_DESC -> shown.sortedByDescending { it.title.lowercase() }
+            SortMode.MODIFIED_NEW -> shown.sortedByDescending { it.updatedAt }
+            SortMode.MODIFIED_OLD -> shown.sortedBy { it.updatedAt }
+            SortMode.CREATED_NEW -> shown.sortedByDescending { it.createdAt }
+            SortMode.CREATED_OLD -> shown.sortedBy { it.createdAt }
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun setSort(mode: SortMode) {
+        _sort.value = mode
+        prefs.edit().putString("sort_mode", mode.name).apply()
+    }
+
+    fun setView(mode: ViewMode) {
+        _view.value = mode
+        prefs.edit().putString("view_mode", mode.name).apply()
+    }
+
+    // Selecting several tasks at once (press and hold a task to start).
+    private val _selected = MutableStateFlow<Set<Long>>(emptySet())
+    val selected: StateFlow<Set<Long>> = _selected
+
+    fun toggleSelect(id: Long) {
+        _selected.value = if (id in _selected.value) _selected.value - id else _selected.value + id
+    }
+    fun clearSelection() { _selected.value = emptySet() }
+    fun selectAll() { _selected.value = tasks.value.map { it.id }.toSet() }
+
+    private fun selectedTasks(): List<Task> = tasks.value.filter { it.id in _selected.value }
+
+    fun completeSelected() = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        selectedTasks().filter { !it.isDone }.forEach {
+            val done = it.copy(isDone = true, completedAt = now, updatedAt = now)
+            dao.update(done)
+            ReminderScheduler.schedule(appContext, done)
+        }
+        clearSelection()
+        SyncManager.requestSync(appContext)
+    }
+
+    fun archiveSelected() = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        selectedTasks().forEach {
+            dao.update(it.copy(archived = true, updatedAt = now))
+            ReminderScheduler.cancel(appContext, it.id)
+        }
+        clearSelection()
+        SyncManager.requestSync(appContext)
+    }
+
+    fun deleteSelected() = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        selectedTasks().forEach {
+            dao.update(it.copy(deleted = true, updatedAt = now))
+            ReminderScheduler.cancel(appContext, it.id)
+        }
+        clearSelection()
+        SyncManager.requestSync(appContext)
+    }
+
+    fun labelSelected(name: String) = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        selectedTasks().forEach {
+            val current = it.labelList()
+            if (name !in current) dao.update(it.copy(labels = (current + name).joinToString("|"), updatedAt = now))
+        }
+        clearSelection()
+        SyncManager.requestSync(appContext)
+    }
 
     // Archive: tasks you want out of the way but not deleted.
     val archived: StateFlow<List<Task>> = dao.observeAll()

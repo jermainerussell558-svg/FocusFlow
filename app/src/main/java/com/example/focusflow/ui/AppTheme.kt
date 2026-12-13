@@ -8,6 +8,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
 private val LightColors = lightColorScheme(
@@ -30,11 +31,27 @@ private val DarkColors = darkColorScheme(
     error = Color(0xFFFFB4AB)
 )
 
-// The app's look: teal and amber, rounded corners, and dark mode that follows the phone.
+// The app's look: teal and amber, rounded corners, and light or dark mode.
+// "background" is a colour the user picked; "transparentBackground" lets a chosen picture show through.
 @Composable
-fun FocusFlowAppTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun FocusFlowAppTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    background: Color? = null,
+    transparentBackground: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val base = if (darkTheme) DarkColors else LightColors
+    val scheme = when {
+        transparentBackground -> base.copy(background = Color.Transparent)
+        background != null -> base.copy(
+            background = background,
+            // pick readable text for whatever colour was chosen
+            onBackground = if (background.luminance() > 0.5f) Color(0xFF14202B) else Color(0xFFE8ECEF)
+        )
+        else -> base
+    }
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = scheme,
         shapes = Shapes(
             small = RoundedCornerShape(12.dp),
             medium = RoundedCornerShape(16.dp),

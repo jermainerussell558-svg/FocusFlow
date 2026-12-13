@@ -20,6 +20,10 @@ object Notifier {
 
     @SuppressLint("MissingPermission")
     fun show(context: Context, title: String, text: String) {
+        // The user can turn alerts off in Settings.
+        if (!context.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE)
+                .getBoolean("notifications_enabled", true)) return
+
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED

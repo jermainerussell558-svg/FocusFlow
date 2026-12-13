@@ -88,6 +88,9 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -158,13 +161,24 @@ private fun TaskListContent(vm: TaskViewModel, onOpen: (TasksPage) -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     val colorOf = labels.associate { it.name to Color(it.color) }
     val query by vm.query.collectAsState()
+    val sort by vm.sort.collectAsState()
+    val view by vm.view.collectAsState()
+    val selectedIds by vm.selected.collectAsState()
+    BackHandler(enabled = selectedIds.isNotEmpty()) { vm.clearSelection() }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
+            if (selectedIds.isNotEmpty()) {
+                SelectionBar(
+                    count = selectedIds.size, labels = labels,
+                    onClose = { vm.clearSelection() }, onSelectAll = { vm.selectAll() },
+                    onComplete = { vm.completeSelected() }, onArchive = { vm.archiveSelected() },
+                    onDelete = { vm.deleteSelected() }, onLabel = { vm.labelSelected(it) }
+                )
+            } else TopAppBar(
                 title = { Text("FocusFlow") },
                 actions = {
                     IconButton(onClick = { showAi = true }) {
@@ -212,6 +226,7 @@ private fun TaskListContent(vm: TaskViewModel, onOpen: (TasksPage) -> Unit) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
             )
+            SortViewBar(sort = sort, view = view, onSort = { vm.setSort(it) }, onView = { vm.setView(it) })
             // Status chips: All / Active / Done
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 12.dp),
@@ -247,30 +262,43 @@ private fun TaskListContent(vm: TaskViewModel, onOpen: (TasksPage) -> Unit) {
                     Text("Nothing here yet. Tap + to add a task.")
                 }
             } else {
-                LazyColumn(Modifier.fillMaxSize()) {
-                    items(tasks, key = { it.id }) { task ->
-                        TaskCard(
-                            task = task,
-                            colorOf = colorOf,
-                            onToggle = { vm.toggleDone(task) },
-                            onToggleSub = { vm.toggleSubtask(task, it) },
-                            onEdit = { editing = task; showDialog = true },
-                            onArchive = {
-                                vm.archive(task)
-                                scope.launch {
-                                    val result = snackbar.showSnackbar("Task archived", actionLabel = "Undo")
-                                    if (result == SnackbarResult.ActionPerformed) vm.unarchive(task)
-                                }
-                            },
-                            onDelete = {
-                                vm.delete(task)
-                                scope.launch {
-                                    val result = snackbar.showSnackbar("Task deleted", actionLabel = "Undo")
-                                    if (result == SnackbarResult.ActionPerformed) vm.restore(task)
-                                }
+                val item: @Composable (Task) -> Unit = { task ->
+                    TaskItem(
+                        mode = view, task = task, colorOf = colorOf,
+                        selected = task.id in selectedIds, selecting = selectedIds.isNotEmpty(),
+                        onClick = {
+                            if (selectedIds.isNotEmpty()) vm.toggleSelect(task.id)
+                            else { editing = task; showDialog = true }
+                        },
+                        onLongClick = { vm.toggleSelect(task.id) },
+                        onToggle = { vm.toggleDone(task) },
+                        onToggleSub = { vm.toggleSubtask(task, it) },
+                        onArchive = {
+                            vm.archive(task)
+                            scope.launch {
+                                val result = snackbar.showSnackbar("Task archived", actionLabel = "Undo")
+                                if (result == SnackbarResult.ActionPerformed) vm.unarchive(task)
                             }
-                        )
-                    }
+                        },
+                        onDelete = {
+                            vm.delete(task)
+                            scope.launch {
+                                val result = snackbar.showSnackbar("Task deleted", actionLabel = "Undo")
+                                if (result == SnackbarResult.ActionPerformed) vm.restore(task)
+                            }
+                        }
+                    )
+                }
+                if (view == ViewMode.GRID) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) { items(tasks, key = { it.id }) { task -> item(task) } }
+                } else {
+                    LazyColumn(Modifier.fillMaxSize()) { items(tasks, key = { it.id }) { task -> item(task) } }
                 }
             }
         }

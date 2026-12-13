@@ -37,6 +37,10 @@ class ReminderWorker(context: Context, params: WorkerParameters) :
     private fun showNotification(task: Task) {
         val ctx = applicationContext
 
+        // The user can turn reminders off in Settings.
+        if (!ctx.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE)
+                .getBoolean("notifications_enabled", true)) return
+
         // Android 13+ requires the user to have granted notification permission.
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
@@ -60,7 +64,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) :
 
         val notification = NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle("Task due now")
+            .setContentTitle("Task due today")
             .setContentText(task.title)
             .setContentIntent(pending)
             .setAutoCancel(true)
