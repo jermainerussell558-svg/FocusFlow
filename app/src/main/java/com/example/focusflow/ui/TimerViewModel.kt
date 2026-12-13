@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.focusflow.data.AppDatabase
 import com.example.focusflow.data.FocusSession
 import com.example.focusflow.data.Task
+import com.example.focusflow.guard.FocusGuard
+import com.example.focusflow.guard.TimerAlarm
 import com.example.focusflow.reminders.Notifier
 import com.example.focusflow.sync.SyncManager
 import kotlinx.coroutines.Job
@@ -83,6 +85,7 @@ class TimerViewModel(app: Application) : AndroidViewModel(app) {
         startedAtMillis = System.currentTimeMillis()
         endAtMillis = startedAtMillis + s.remainingSeconds * 1000L
         _state.value = s.copy(running = true)
+        if (s.phase == Phase.FOCUS) FocusGuard.start(ctx, endAtMillis)   // limit distracting apps for this session
 
         // Every quarter-second, work out the time left from the real clock.
         // (Using the clock instead of counting ticks keeps the timer accurate.)
@@ -105,6 +108,8 @@ class TimerViewModel(app: Application) : AndroidViewModel(app) {
     fun reset() {
         val s = _state.value
         ticker?.cancel()
+        FocusGuard.stop(ctx)
+        TimerAlarm.stop()
         if (s.running && s.phase == Phase.FOCUS) {
             val elapsed = s.focusMinutes * 60 - s.remainingSeconds
             if (elapsed >= 60) record(s.taskId, startedAtMillis, elapsed)
@@ -118,14 +123,19 @@ class TimerViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         if (s.phase == Phase.FOCUS) {
             record(s.taskId, startedAtMillis, s.focusMinutes * 60)
+            FocusGuard.stop(ctx)                 // apps and sounds come back
+            if (AppSettings.notifications) TimerAlarm.fire(ctx)
             Notifier.show(ctx, "Focus session complete", "Nice work. Take a ${s.breakMinutes}-minute break.")
             _state.value = s.copy(phase = Phase.BREAK, remainingSeconds = s.breakMinutes * 60, running = false)
             start()   // the break starts automatically
         } else {
+            if (AppSettings.notifications) TimerAlarm.fire(ctx)
             Notifier.show(ctx, "Break over", "Ready for another focus session?")
             _state.value = s.copy(phase = Phase.FOCUS, remainingSeconds = s.focusMinutes * 60, running = false)
         }
     }
+
+    fun stopAlarm() = TimerAlarm.stop()
 
     private fun record(taskId: Long?, startedAt: Long, seconds: Int) {
         viewModelScope.launch {

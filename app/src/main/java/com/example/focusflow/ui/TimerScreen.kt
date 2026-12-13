@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.focusflow.guard.TimerAlarm
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -20,6 +21,7 @@ fun TimerScreen(vm: TimerViewModel = viewModel()) {
     val tasks by vm.tasks.collectAsState()
     val sessions by vm.sessions.collectAsState()
     var menuOpen by remember { mutableStateOf(false) }
+    val ringing by TimerAlarm.ringing.collectAsState()
 
     // Today's totals, from the saved focus sessions.
     val startOfDay = remember {
@@ -76,6 +78,13 @@ fun TimerScreen(vm: TimerViewModel = viewModel()) {
                         )
                     }
                 }
+            }
+
+            if (ringing) {
+                Button(
+                    onClick = { vm.stopAlarm() },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Stop alarm") }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
