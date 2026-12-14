@@ -89,10 +89,19 @@ object SyncManager {
                 // A different Google account signed in on this phone: clear the old account's
                 // tasks and sessions first, so one person's data never lands in another's cloud.
                 val lastUid = prefs.getString("sync_uid", null)
+                val lastEmail = prefs.getString("sync_email", null)
                 if (lastUid != null && lastUid != user.uid) {
-                    db.taskDao().clearAll()
-                    db.focusSessionDao().clearAll()
-                    prefs.edit().remove("sync_since").apply()
+                    // Same person, new Firebase project (the id changes with the project): keep the
+                    // phone's tasks and upload all of them to the new cloud. Older versions did not
+                    // save the e-mail, so a missing one is treated as the same person.
+                    val samePerson = lastEmail == null || lastEmail.equals(user.email, ignoreCase = true)
+                    if (samePerson) {
+                        prefs.edit().putLong("sync_since", 0L).apply()
+                    } else {
+                        db.taskDao().clearAll()
+                        db.focusSessionDao().clearAll()
+                        prefs.edit().remove("sync_since").apply()
+                    }
                 }
 
                 // The moment this phone first synced. Tasks made BEFORE it are not uploaded
@@ -106,7 +115,7 @@ object SyncManager {
                 syncLabels(db, root)
                 val notUploaded = syncTasks(ctx, db, root, since)
                 syncSessions(db, root, since)
-                prefs.edit().putString("sync_uid", user.uid).apply()
+                prefs.edit().putString("sync_uid", user.uid).putString("sync_email", user.email ?: "").apply()
                 notUploaded
             }
             _state.value = SyncState(lastSyncedAt = System.currentTimeMillis(), localOnly = localOnly)
