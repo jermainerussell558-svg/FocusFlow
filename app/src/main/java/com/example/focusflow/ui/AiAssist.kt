@@ -8,7 +8,7 @@ import org.json.JSONObject
 
 // Extra AI helpers that share the same Gemini connection as AI quick add.
 object AiAssist {
-    private const val MODEL = "gemini-3.5-flash"
+    private const val MODEL = "gemini-3.5-flash-lite"
 
     // Replies in JSON (used when the app needs to read the answer).
     private val jsonModel by lazy {

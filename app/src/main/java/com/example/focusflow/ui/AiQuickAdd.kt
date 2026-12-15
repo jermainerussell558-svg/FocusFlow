@@ -53,7 +53,7 @@ data class ParsedTask(val title: String, val labels: List<String>, val dueMillis
 object AiTaskParser {
     private val model by lazy {
         Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
-            modelName = "gemini-3.5-flash",
+            modelName = "gemini-3.5-flash-lite",
             generationConfig = generationConfig { responseMimeType = "application/json" }
         )
     }

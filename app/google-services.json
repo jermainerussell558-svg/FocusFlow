@@ -1,20 +1,20 @@
 {
   "project_info": {
-    "project_number": "910464173435",
-    "project_id": "focusflow-3a50a",
-    "storage_bucket": "focusflow-3a50a.firebasestorage.app"
+    "project_number": "429626150549",
+    "project_id": "focusflow-2-d754b",
+    "storage_bucket": "focusflow-2-d754b.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:910464173435:android:c9b5f5a8911b774e4b69de",
+        "mobilesdk_app_id": "1:429626150549:android:fa73ec31d3ceac47ba559c",
         "android_client_info": {
           "package_name": "com.example.focusflow"
         }
       },
       "oauth_client": [
         {
-          "client_id": "910464173435-88pbrdbtdt95e76rde3uog79c2hc64b7.apps.googleusercontent.com",
+          "client_id": "429626150549-at8gfmsj48jmjaglo1v0md2sfkpsgn2q.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.example.focusflow",
@@ -22,20 +22,20 @@
           }
         },
         {
-          "client_id": "910464173435-4pv5tsatl3sv9eqtjriqq2buc7d9fd9q.apps.googleusercontent.com",
+          "client_id": "429626150549-o34g9o0mjrkmhmum36uk08r8qrqo8gcq.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyCTgY39K510k2wpyotFHCtkWy8cO2jJ4xE"
+          "current_key": "AIzaSyDs9bIt81b_ZA_n5scdJsJl-SpEsKXSi_g"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "910464173435-4pv5tsatl3sv9eqtjriqq2buc7d9fd9q.apps.googleusercontent.com",
+              "client_id": "429626150549-o34g9o0mjrkmhmum36uk08r8qrqo8gcq.apps.googleusercontent.com",
               "client_type": 3
             }
           ]
