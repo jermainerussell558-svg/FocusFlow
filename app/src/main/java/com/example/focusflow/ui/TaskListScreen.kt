@@ -1,4 +1,10 @@
 package com.example.focusflow.ui
+import androidx.compose.ui.res.stringResource
+import com.example.focusflow.R
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -97,7 +103,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 
-private val weightNames = listOf("Low", "Normal", "High", "Urgent")
+private val weightNames = listOf(R.string.weight_low, R.string.weight_normal, R.string.weight_high, R.string.weight_urgent)
 
 // 8 colours to choose from when making a label.
 private val labelPalette = listOf(
@@ -125,13 +131,6 @@ private fun toPickerDate(dueMillis: Long): Long =
 private fun isOverdue(task: Task): Boolean =
     !task.isDone && task.dueDate != null && task.dueDate < System.currentTimeMillis()
 
-// The AI dialog still returns the old low/medium/high number; turn it into a label.
-private fun priorityToLabel(priority: Int): String = when (priority) {
-    2 -> "Urgent"
-    0 -> "Low"
-    else -> ""
-}
-
 // The Tasks tab can show the list, the Archive, the Recycle bin or the daily planner.
 enum class TasksPage { LIST, ARCHIVE, BIN, PLANNER }
 
@@ -150,6 +149,7 @@ fun TaskListScreen(vm: TaskViewModel = viewModel()) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TaskListContent(vm: TaskViewModel, onOpen: (TasksPage) -> Unit) {
+    val ctx = LocalContext.current
     val tasks by vm.tasks.collectAsState()
     val labels by vm.labels.collectAsState()
     val filter by vm.filter.collectAsState()
@@ -182,26 +182,26 @@ private fun TaskListContent(vm: TaskViewModel, onOpen: (TasksPage) -> Unit) {
                 title = { Text("FocusFlow") },
                 actions = {
                     IconButton(onClick = { showAi = true }) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = "AI quick add")
+                        Icon(Icons.Default.AutoAwesome, contentDescription = stringResource(R.string.cd_ai_quick_add))
                     }
                     IconButton(onClick = { showLabels = true }) {
-                        Icon(Icons.AutoMirrored.Filled.Label, contentDescription = "Manage labels")
+                        Icon(Icons.AutoMirrored.Filled.Label, contentDescription = stringResource(R.string.cd_manage_labels))
                     }
                     IconButton(onClick = { onOpen(TasksPage.PLANNER) }) {
-                        Icon(Icons.Default.DateRange, contentDescription = "Plan my day")
+                        Icon(Icons.Default.DateRange, contentDescription = stringResource(R.string.plan_my_day))
                     }
                     Box {
                         IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "More")
+                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.cd_more))
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
-                                text = { Text("Archive") },
+                                text = { Text(stringResource(R.string.menu_archive)) },
                                 leadingIcon = { Icon(Icons.Default.Archive, contentDescription = null) },
                                 onClick = { menuOpen = false; onOpen(TasksPage.ARCHIVE) }
                             )
                             DropdownMenuItem(
-                                text = { Text("Recycle bin") },
+                                text = { Text(stringResource(R.string.recycle_bin)) },
                                 leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
                                 onClick = { menuOpen = false; onOpen(TasksPage.BIN) }
                             )
@@ -212,7 +212,7 @@ private fun TaskListContent(vm: TaskViewModel, onOpen: (TasksPage) -> Unit) {
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { editing = null; showDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "Add task")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.cd_add_task))
             }
         }
     ) { padding ->
@@ -221,7 +221,7 @@ private fun TaskListContent(vm: TaskViewModel, onOpen: (TasksPage) -> Unit) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { vm.setQuery(it) },
-                placeholder = { Text("Search tasks") },
+                placeholder = { Text(stringResource(R.string.search_tasks)) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
@@ -236,7 +236,7 @@ private fun TaskListContent(vm: TaskViewModel, onOpen: (TasksPage) -> Unit) {
                     FilterChip(
                         selected = filter == f,
                         onClick = { vm.setFilter(f) },
-                        label = { Text(f.label) }
+                        label = { Text(stringResource(f.labelRes)) }
                     )
                 }
             }
@@ -259,7 +259,7 @@ private fun TaskListContent(vm: TaskViewModel, onOpen: (TasksPage) -> Unit) {
 
             if (tasks.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Nothing here yet. Tap + to add a task.")
+                    Text(stringResource(R.string.empty_tasks))
                 }
             } else {
                 val item: @Composable (Task) -> Unit = { task ->
@@ -276,14 +276,14 @@ private fun TaskListContent(vm: TaskViewModel, onOpen: (TasksPage) -> Unit) {
                         onArchive = {
                             vm.archive(task)
                             scope.launch {
-                                val result = snackbar.showSnackbar("Task archived", actionLabel = "Undo")
+                                val result = snackbar.showSnackbar(ctx.getString(R.string.snack_archived), actionLabel = ctx.getString(R.string.undo))
                                 if (result == SnackbarResult.ActionPerformed) vm.unarchive(task)
                             }
                         },
                         onDelete = {
                             vm.delete(task)
                             scope.launch {
-                                val result = snackbar.showSnackbar("Task deleted", actionLabel = "Undo")
+                                val result = snackbar.showSnackbar(ctx.getString(R.string.snack_deleted), actionLabel = ctx.getString(R.string.undo))
                                 if (result == SnackbarResult.ActionPerformed) vm.restore(task)
                             }
                         }
@@ -424,10 +424,10 @@ private fun TaskCard(
                 }
             }
             IconButton(onClick = onArchive) {
-                Icon(Icons.Default.Archive, contentDescription = "Archive task")
+                Icon(Icons.Default.Archive, contentDescription = stringResource(R.string.cd_archive_task))
             }
             IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, contentDescription = "Delete task")
+                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.cd_delete_task))
             }
         }
     }
@@ -450,21 +450,22 @@ private fun TaskDialog(
     var aiBusy by remember { mutableStateOf(false) }
     var aiError by remember { mutableStateOf<String?>(null) }
     val aiScope = rememberCoroutineScope()
+    val ctx = LocalContext.current
 
     AlertDialog(
         containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "New task" else "Edit task") },
+        title = { Text(if (initial == null) stringResource(R.string.new_task) else stringResource(R.string.edit_task)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Title") },
+                    label = { Text(stringResource(R.string.title)) },
                     singleLine = true
                 )
                 Spacer(Modifier.height(12.dp))
-                Text("Labels", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.labels), style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     labels.forEach { l ->
@@ -483,19 +484,19 @@ private fun TaskDialog(
                     TextButton(onClick = { showDatePicker = true }) {
                         Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(due?.let { formatDateTime(it) } ?: "Set due date & time")
+                        Text(due?.let { formatDateTime(it) } ?: stringResource(R.string.set_due))
                     }
                     if (due != null) {
-                        TextButton(onClick = { due = null }) { Text("Clear") }
+                        TextButton(onClick = { due = null }) { Text(stringResource(R.string.clear)) }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("Steps", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.steps), style = MaterialTheme.typography.labelLarge)
                 steps.forEachIndexed { i, step ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(step.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         IconButton(onClick = { steps = steps.filterIndexed { k, _ -> k != i } }) {
-                            Icon(Icons.Default.Close, contentDescription = "Remove step")
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cd_remove_step))
                         }
                     }
                 }
@@ -503,14 +504,14 @@ private fun TaskDialog(
                     OutlinedTextField(
                         value = newStep,
                         onValueChange = { newStep = it },
-                        placeholder = { Text("Add a step") },
+                        placeholder = { Text(stringResource(R.string.add_step)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(
                         onClick = { steps = steps + Subtask(newStep.trim()); newStep = "" },
                         enabled = newStep.isNotBlank()
-                    ) { Icon(Icons.Default.Add, contentDescription = "Add step") }
+                    ) { Icon(Icons.Default.Add, contentDescription = stringResource(R.string.cd_add_step)) }
                 }
                 OutlinedButton(
                     onClick = {
@@ -521,7 +522,7 @@ private fun TaskDialog(
                                 val made = withTimeout(20_000) { AiAssist.breakdown(title.trim()) }
                                 steps = steps + made.map { Subtask(it) }
                             } catch (e: Exception) {
-                                aiError = "Could not break it down: ${e.localizedMessage}"
+                                aiError = ctx.getString(R.string.ai_break_error, e.localizedMessage ?: "")
                             }
                             aiBusy = false
                         }
@@ -530,7 +531,7 @@ private fun TaskDialog(
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (aiBusy) "Thinking..." else "Break down with AI")
+                    Text(if (aiBusy) stringResource(R.string.thinking) else stringResource(R.string.ai_breakdown))
                 }
                 aiError?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -541,9 +542,9 @@ private fun TaskDialog(
             TextButton(
                 onClick = { onSave(title.trim(), chosen.toList(), due, steps) },
                 enabled = title.isNotBlank()
-            ) { Text("Save") }
+            ) { Text(stringResource(R.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 
     // Step 1: pick the date.
@@ -556,9 +557,9 @@ private fun TaskDialog(
                     pickedDate = dateState.selectedDateMillis
                     showDatePicker = false
                     if (pickedDate != null) showTimePicker = true   // then ask for the time
-                }) { Text("Next") }
+                }) { Text(stringResource(R.string.next)) }
             },
-            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.cancel)) } }
         ) { DatePicker(state = dateState) }
     }
 
@@ -573,15 +574,15 @@ private fun TaskDialog(
         AlertDialog(
             containerColor = MaterialTheme.colorScheme.surface,
             onDismissRequest = { showTimePicker = false },
-            title = { Text("Select time") },
+            title = { Text(stringResource(R.string.select_time)) },
             text = { TimePicker(state = timeState) },
             confirmButton = {
                 TextButton(onClick = {
                     pickedDate?.let { due = combineDateAndTime(it, timeState.hour, timeState.minute) }
                     showTimePicker = false
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.ok)) }
             },
-            dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 }
@@ -602,25 +603,25 @@ private fun LabelManagerDialog(
     AlertDialog(
         containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = onDismiss,
-        title = { Text("Labels") },
+        title = { Text(stringResource(R.string.labels)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 labels.forEach { l ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(12.dp).clip(CircleShape).background(Color(l.color)))
                         Spacer(Modifier.width(10.dp))
-                        Text("${l.name} (${weightNames[l.weight.coerceIn(0, 3)]})", Modifier.weight(1f))
+                        Text("${l.name} (${stringResource(weightNames[l.weight.coerceIn(0, 3)])})", Modifier.weight(1f))
                         IconButton(onClick = { onDelete(l.name) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete label ${l.name}")
+                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.cd_delete_label, l.name))
                         }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                Text("New label", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.new_label), style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(R.string.name)) },
                     singleLine = true
                 )
                 Spacer(Modifier.height(8.dp))
@@ -634,19 +635,19 @@ private fun LabelManagerDialog(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("Importance", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.importance), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     weightNames.forEachIndexed { w, label ->
-                        FilterChip(selected = weight == w, onClick = { weight = w }, label = { Text(label) })
+                        FilterChip(selected = weight == w, onClick = { weight = w }, label = { Text(stringResource(label)) })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = { onAdd(name.trim(), color, weight); name = "" },
                     enabled = name.isNotBlank()
-                ) { Text("Add label") }
+                ) { Text(stringResource(R.string.add_label)) }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
     )
 }

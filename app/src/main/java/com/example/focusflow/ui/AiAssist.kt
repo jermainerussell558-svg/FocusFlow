@@ -28,6 +28,7 @@ object AiAssist {
         val prompt = """
             Break this task into 3 to 7 short, concrete steps that a student can do in order.
             Each step is under 8 words and starts with a verb.
+            Write the steps in the same language as the task.
             Reply with JSON only, in exactly this shape: {"steps":["...","..."]}
             Task: "$title"
         """.trimIndent()
@@ -46,13 +47,14 @@ object AiAssist {
     }
 
     // Turns the week's numbers into short, friendly advice. Only numbers are sent, never task titles.
-    suspend fun coach(summary: String): String {
+    suspend fun coach(summary: String, languageNote: String = ""): String {
         val prompt = """
             You are a friendly, honest focus coach for a student.
             Here are their numbers for the last 7 days: $summary
             Write a weekly summary of at most 110 words, in plain text with no markdown, in three parts:
             1) what went well, 2) one thing to improve, 3) one specific plan for next week.
             If every number is zero, encourage one small first step instead. Do not invent data.
+            $languageNote
         """.trimIndent()
 
         val reply = textModel.generateContent(prompt).text ?: error("The AI returned nothing.")

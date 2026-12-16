@@ -1,4 +1,6 @@
 package com.example.focusflow.guard
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 
 import android.content.Context
 import android.media.AudioAttributes
@@ -19,6 +21,14 @@ object TimerAlarm {
     private val _ringing = MutableStateFlow(false)
     val ringing: StateFlow<Boolean> = _ringing
 
+    // Visual alarm: the screen pulses and the camera light blinks about once a second (a slow rate that is safe for
+    // people who are sensitive to flashing). flashOn is true during the "bright" half of each second.
+    private val _flashOn = MutableStateFlow(false)
+    val flashOn: StateFlow<Boolean> = _flashOn
+    private var flashing = false
+    private var torchId: String? = null
+    private var appCtx: Context? = null
+
     private var ringtone: Ringtone? = null
     private var vibrator: Vibrator? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -26,14 +36,44 @@ object TimerAlarm {
     fun mode(c: Context): String = c.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE).getString("alarm_mode", "sound") ?: "sound"
     fun setMode(c: Context, mode: String) { c.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE).edit().putString("alarm_mode", mode).apply() }
 
+    fun flashEnabled(c: Context): Boolean = c.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE).getBoolean("alarm_flash", false)
+    fun setFlash(c: Context, on: Boolean) { c.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE).edit().putBoolean("alarm_flash", on).apply() }
+
+    private val flashStep = object : Runnable {
+        override fun run() {
+            if (!flashing) return
+            val on = !_flashOn.value
+            _flashOn.value = on
+            setTorch(on)
+            handler.postDelayed(this, 500)
+        }
+    }
+
+    private fun setTorch(on: Boolean) {
+        val c = appCtx ?: return
+        runCatching {
+            val cm = c.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val id = torchId ?: cm.cameraIdList.firstOrNull {
+                cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }?.also { torchId = it } ?: return
+            cm.setTorchMode(id, on)          // no camera permission is needed for the torch
+        }
+    }
+
     fun fire(context: Context) {
         val c = context.applicationContext
         stop()
+        appCtx = c
         val mode = mode(c)
-        if (mode == "silent") return
+        val flash = flashEnabled(c)
+        if (mode == "silent" && !flash) return           // silent with no flash: the notification is the only signal
 
-        vibrator = vibratorOf(c)?.also {
+        if (mode != "silent") vibrator = vibratorOf(c)?.also {
             it.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 700, 400, 700, 400, 700), 0))   // repeats until stopped
+        }
+        if (flash) {
+            flashing = true
+            handler.post(flashStep)
         }
         if (mode == "sound") {
             val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
@@ -53,6 +93,8 @@ object TimerAlarm {
 
     fun stop() {
         handler.removeCallbacksAndMessages(null)
+        if (flashing) { flashing = false; setTorch(false) }
+        _flashOn.value = false
         ringtone?.stop(); ringtone = null
         vibrator?.cancel(); vibrator = null
         _ringing.value = false

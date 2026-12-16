@@ -1,4 +1,6 @@
 package com.example.focusflow.ui
+import android.content.Context
+import com.example.focusflow.R
 
 import com.example.focusflow.data.Task
 import com.example.focusflow.data.subtaskList
@@ -21,7 +23,7 @@ import java.util.Locale
 object DayPlanner {
     enum class Tier { BEFORE_DAY, ON_DAY, AFTER_DAY, NO_DATE }
 
-    class Item(val task: Task, val tier: Tier, val blocks: Int, val sortKey: Long, val deadline: Long?, val reason: String)
+    class Item(val task: Task, val tier: Tier, val blocks: Int, val sortKey: Long, val deadline: Long?, val reason: String, val prepAhead: Boolean = false)
     class Result(val blocks: List<PlanBlock>, val summary: String, val skipped: List<String>, val dueCount: Int)
 
     // Words that show a task is big and needs preparation in advance.
@@ -34,7 +36,7 @@ object DayPlanner {
 
     fun plan(
         tasks: List<Task>, day: LocalDate, startMin: Int, endMin: Int,
-        focusMin: Int, breakMin: Int, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()
+        focusMin: Int, breakMin: Int, nowMs: Long, ctx: Context, zone: ZoneId = ZoneId.systemDefault()
     ): Result {
         val dayStart = day.atStartOfDay(zone)
         val dayStartMs = dayStart.toInstant().toEpochMilli()
@@ -52,7 +54,7 @@ object DayPlanner {
 
         // 1. Put every task in a group and decide how many focus blocks it needs.
         val items = tasks.map { t ->
-            classify(t, day, cutoff, dayEndMs, nowMs, isToday, zone, dayFmt, timeFmt)
+            classify(t, day, cutoff, dayEndMs, nowMs, isToday, zone, dayFmt, timeFmt, ctx)
         }
 
         // 2. Order: groups first, then the earliest deadline, then the task with more work left.
@@ -82,17 +84,17 @@ object DayPlanner {
         }
         while (blocks.isNotEmpty() && blocks.last().type == "break") blocks.removeAt(blocks.lastIndex)
 
-        return Result(blocks, summarise(items, blocks, day, isToday, dayFmt), skipped, tasks.count { it.dueDate != null })
+        return Result(blocks, summarise(items, blocks, day, isToday, dayFmt, ctx), skipped, tasks.count { it.dueDate != null })
     }
 
     private fun classify(
         t: Task, day: LocalDate, cutoff: Long, dayEndMs: Long, nowMs: Long, isToday: Boolean,
-        zone: ZoneId, dayFmt: DateTimeFormatter, timeFmt: DateTimeFormatter
+        zone: ZoneId, dayFmt: DateTimeFormatter, timeFmt: DateTimeFormatter, ctx: Context
     ): Item {
         val big = bigWords.any { t.title.contains(it, ignoreCase = true) }
         val exam = examWords.any { t.title.contains(it, ignoreCase = true) }
         val need = blocksNeeded(t, big, exam)
-        val due = t.dueDate ?: return Item(t, Tier.NO_DATE, need, Long.MAX_VALUE, null, "No due date")
+        val due = t.dueDate ?: return Item(t, Tier.NO_DATE, need, Long.MAX_VALUE, null, ctx.getString(R.string.pl_no_date))
 
         val dueAt = Instant.ofEpochMilli(due).atZone(zone)
         // A due time of exactly midnight means "any time that day", so it really ends when that day ends.
@@ -101,20 +103,21 @@ object DayPlanner {
 
         return when {
             effective <= cutoff -> {
-                val why = if (due < nowMs) "Overdue since ${dueAt.format(dayFmt)}" else "Due ${dueAt.format(dayFmt)}, before this day"
+                val why = if (due < nowMs) ctx.getString(R.string.pl_overdue, dueAt.format(dayFmt)) else ctx.getString(R.string.pl_before, dueAt.format(dayFmt))
                 Item(t, Tier.BEFORE_DAY, need, effective, null, why)
             }
             effective <= dayEndMs -> {
-                val label = if (isToday) "Due today" else "Due this day"
-                Item(t, Tier.ON_DAY, need, effective, effective, if (dateOnly) label else "$label at ${dueAt.format(timeFmt)}")
+                val why = if (dateOnly) ctx.getString(if (isToday) R.string.pl_due_today else R.string.pl_due_day)
+                          else ctx.getString(if (isToday) R.string.pl_due_today_at else R.string.pl_due_day_at, dueAt.format(timeFmt))
+                Item(t, Tier.ON_DAY, need, effective, effective, why)
             }
             else -> {
                 val days = ChronoUnit.DAYS.between(day, dueAt.toLocalDate())
                 // Big tasks get their preparation blocks now (all of them if the deadline is close); others only if there is spare time.
                 val prep = if (!big) 1 else if (days <= 3) need else maxOf(1, need - 1)
-                val whenText = if (days == 1L) "the day after" else "in $days days"
-                val lead = if (big) "Prepare ahead: due " else "Due "
-                Item(t, Tier.AFTER_DAY, prep, effective, effective, "$lead${dueAt.format(dayFmt)} ($whenText)")
+                val whenText = if (days == 1L) ctx.getString(R.string.pl_day_after) else ctx.getString(R.string.pl_in_days, days.toInt())
+                val why = ctx.getString(if (big) R.string.pl_prep else R.string.pl_later, dueAt.format(dayFmt), whenText)
+                Item(t, Tier.AFTER_DAY, prep, effective, effective, why, prepAhead = big)
             }
         }
     }
@@ -126,18 +129,18 @@ object DayPlanner {
         return if (big) maxOf(base, if (exam) 4 else 3) else base
     }
 
-    private fun summarise(items: List<Item>, blocks: List<PlanBlock>, day: LocalDate, isToday: Boolean, dayFmt: DateTimeFormatter): String {
+    private fun summarise(items: List<Item>, blocks: List<PlanBlock>, day: LocalDate, isToday: Boolean, dayFmt: DateTimeFormatter, ctx: Context): String {
         val before = items.count { it.tier == Tier.BEFORE_DAY }
         val onDay = items.count { it.tier == Tier.ON_DAY }
         val after = items.filter { it.tier == Tier.AFTER_DAY }.sortedBy { it.sortKey }
-        val prepared = after.filter { it.reason.startsWith("Prepare") && blocks.any { b -> b.title == it.task.title } }
+        val prepared = after.filter { it.prepAhead && blocks.any { b -> b.title == it.task.title } }
         return buildString {
-            append(if (isToday) "Plan for today. " else "Plan for ${day.format(dayFmt)}. ")
-            if (before > 0) append(if (isToday) "$before overdue task(s) come first. " else "$before task(s) due before this day come first. ")
-            if (onDay > 0) append(if (isToday) "$onDay due today. " else "$onDay due on this day. ")
+            append(if (isToday) ctx.getString(R.string.pl_sum_today) else ctx.getString(R.string.pl_sum_day, day.format(dayFmt))).append(' ')
+            if (before > 0) append(if (isToday) ctx.getString(R.string.pl_sum_overdue, before) else ctx.getString(R.string.pl_sum_before, before)).append(' ')
+            if (onDay > 0) append(if (isToday) ctx.getString(R.string.pl_sum_due_today, onDay) else ctx.getString(R.string.pl_sum_due_day, onDay)).append(' ')
             if (before == 0 && onDay == 0 && after.isNotEmpty())
-                append("Nothing is due ${if (isToday) "today" else "on this day"}, so the plan moves to your next deadline: ${after.first().task.title}. ")
-            if (prepared.isNotEmpty()) append("Preparing ahead for ${prepared.joinToString(", ") { it.task.title }}. ")
+                append(ctx.getString(if (isToday) R.string.pl_sum_none_today else R.string.pl_sum_none_day, after.first().task.title)).append(' ')
+            if (prepared.isNotEmpty()) append(ctx.getString(R.string.pl_sum_prep, prepared.joinToString(", ") { it.task.title })).append(' ')
         }.trim()
     }
 }

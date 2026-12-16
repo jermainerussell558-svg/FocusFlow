@@ -1,4 +1,13 @@
 package com.example.focusflow.ui
+import androidx.compose.ui.res.stringResource
+import com.example.focusflow.R
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -47,6 +56,10 @@ private fun fmt(ms: Long, pattern: String): String =
         .format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
 
 @Composable
+private fun dueLabel(ms: Long, pattern: String, overdue: Boolean): String =
+    if (overdue) stringResource(R.string.overdue_prefix, fmt(ms, pattern)) else fmt(ms, pattern)
+
+@Composable
 private fun Pill(name: String, color: Color) {
     Row(
         Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f))
@@ -61,17 +74,17 @@ private fun Pill(name: String, color: Color) {
 
 // The tick box normally; a selection circle while you are picking several tasks.
 @Composable
-private fun LeadControl(selecting: Boolean, selected: Boolean, done: Boolean, onToggle: () -> Unit) {
+private fun LeadControl(title: String, selecting: Boolean, selected: Boolean, done: Boolean, onToggle: () -> Unit) {
     if (selecting) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             Icon(
                 if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                contentDescription = if (selected) "Selected" else "Not selected",
+                contentDescription = if (selected) stringResource(R.string.cd_selected) else stringResource(R.string.cd_not_selected),
                 tint = MaterialTheme.colorScheme.primary
             )
         }
     } else {
-        Checkbox(checked = done, onCheckedChange = { onToggle() })
+        Checkbox(checked = done, onCheckedChange = { onToggle() }, modifier = Modifier.semantics { contentDescription = title })
     }
 }
 
@@ -95,34 +108,38 @@ fun TaskItem(
         colors = CardDefaults.elevatedCardColors(
             containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
         ),
-        modifier = Modifier.fillMaxWidth().then(outer).combinedClickable(onClick = onClick, onLongClick = onLongClick)
+        modifier = Modifier.fillMaxWidth().then(outer).semantics { this.selected = selected }.combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         when (mode) {
             // ---- List: one compact line per task ----
             ViewMode.LIST -> Row(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                LeadControl(selecting, selected, task.isDone, onToggle)
+                LeadControl(task.title, selecting, selected, task.isDone, onToggle)
                 Column(Modifier.weight(1f)) {
                     Text(task.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, textDecoration = strike)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         names.take(4).forEach { Box(Modifier.size(8.dp).clip(CircleShape).background(colorOf.getValue(it))) }
-                        task.dueDate?.let { Text(fmt(it, "MMM d, h:mm a"), style = MaterialTheme.typography.labelSmall, color = tint) }
+                        if (names.isNotEmpty()) {
+                            Text(names.take(3).joinToString(", "), style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        task.dueDate?.let { Text(dueLabel(it, "MMM d, h:mm a", overdue), style = MaterialTheme.typography.labelSmall, color = tint) }
                         if (steps.isNotEmpty()) {
-                            Text("${steps.count { it.done }}/${steps.size} steps", style = MaterialTheme.typography.labelSmall,
+                            Text(stringResource(R.string.steps_progress, steps.count { it.done }, steps.size), style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
                 if (!selecting) {
-                    IconButton(onClick = onArchive) { Icon(Icons.Default.Archive, contentDescription = "Archive task") }
-                    IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Delete task") }
+                    IconButton(onClick = onArchive) { Icon(Icons.Default.Archive, contentDescription = stringResource(R.string.cd_archive_task)) }
+                    IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.cd_delete_task)) }
                 }
             }
 
             // ---- Grid: a small tile ----
             ViewMode.GRID -> Column(Modifier.padding(12.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
-                    LeadControl(selecting, selected, task.isDone, onToggle)
+                    LeadControl(task.title, selecting, selected, task.isDone, onToggle)
                     Text(task.title, Modifier.weight(1f).padding(top = 12.dp), style = MaterialTheme.typography.bodyLarge,
                         maxLines = 3, overflow = TextOverflow.Ellipsis, textDecoration = strike)
                 }
@@ -137,24 +154,24 @@ fun TaskItem(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(14.dp), tint = tint)
                         Spacer(Modifier.width(4.dp))
-                        Text(fmt(it, "MMM d, h:mm a"), style = MaterialTheme.typography.labelSmall, color = tint)
+                        Text(dueLabel(it, "MMM d, h:mm a", overdue), style = MaterialTheme.typography.labelSmall, color = tint)
                     }
                 }
                 if (steps.isNotEmpty()) {
-                    Text("${steps.count { it.done }}/${steps.size} steps", style = MaterialTheme.typography.labelSmall,
+                    Text(stringResource(R.string.steps_progress, steps.count { it.done }, steps.size), style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (!selecting) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        IconButton(onClick = onArchive) { Icon(Icons.Default.Archive, contentDescription = "Archive task") }
-                        IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Delete task") }
+                        IconButton(onClick = onArchive) { Icon(Icons.Default.Archive, contentDescription = stringResource(R.string.cd_archive_task)) }
+                        IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.cd_delete_task)) }
                     }
                 }
             }
 
             // ---- Detail: everything about the task ----
             ViewMode.DETAIL -> Row(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                LeadControl(selecting, selected, task.isDone, onToggle)
+                LeadControl(task.title, selecting, selected, task.isDone, onToggle)
                 Column(Modifier.weight(1f)) {
                     Text(task.title, style = MaterialTheme.typography.bodyLarge, textDecoration = strike)
                     if (names.isNotEmpty()) {
@@ -166,8 +183,11 @@ fun TaskItem(
                     if (steps.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
                         steps.forEachIndexed { i, step ->
+                            val stepState = if (step.done) stringResource(R.string.cd_task_done) else stringResource(R.string.cd_task_open)
                             Row(
-                                Modifier.fillMaxWidth().combinedClickable(onClick = { if (!selecting) onToggleSub(i) else onClick() }, onLongClick = onLongClick)
+                                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    .semantics(mergeDescendants = true) { role = Role.Checkbox; stateDescription = stepState }
+                                    .combinedClickable(onClick = { if (!selecting) onToggleSub(i) else onClick() }, onLongClick = onLongClick)
                                     .padding(vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -187,18 +207,18 @@ fun TaskItem(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(14.dp), tint = tint)
                             Spacer(Modifier.width(4.dp))
-                            Text(fmt(it, "MMM d, yyyy h:mm a"), style = MaterialTheme.typography.labelSmall, color = tint)
+                            Text(dueLabel(it, "MMM d, yyyy h:mm a", overdue), style = MaterialTheme.typography.labelSmall, color = tint)
                         }
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Created ${fmt(task.createdAt, "MMM d")} \u00B7 Modified ${fmt(task.updatedAt, "MMM d, h:mm a")}",
+                        stringResource(R.string.created_modified, fmt(task.createdAt, "MMM d"), fmt(task.updatedAt, "MMM d, h:mm a")),
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 if (!selecting) {
-                    IconButton(onClick = onArchive) { Icon(Icons.Default.Archive, contentDescription = "Archive task") }
-                    IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Delete task") }
+                    IconButton(onClick = onArchive) { Icon(Icons.Default.Archive, contentDescription = stringResource(R.string.cd_archive_task)) }
+                    IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.cd_delete_task)) }
                 }
             }
         }
@@ -211,15 +231,15 @@ fun SortViewBar(sort: SortMode, view: ViewMode, onSort: (SortMode) -> Unit, onVi
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
-            OutlinedButton(onClick = { open = true }) {
+            OutlinedButton(onClick = { open = true }, modifier = Modifier.minTouch()) {
                 Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(sort.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(sort.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 SortMode.entries.forEach { m ->
                     DropdownMenuItem(
-                        text = { Text(m.label) },
+                        text = { Text(stringResource(m.labelRes)) },
                         leadingIcon = { if (m == sort) Icon(Icons.Default.Done, contentDescription = null) else Spacer(Modifier.size(24.dp)) },
                         onClick = { open = false; onSort(m) }
                     )
@@ -228,14 +248,14 @@ fun SortViewBar(sort: SortMode, view: ViewMode, onSort: (SortMode) -> Unit, onVi
         }
         val on = MaterialTheme.colorScheme.primary
         val off = MaterialTheme.colorScheme.onSurfaceVariant
-        IconButton(onClick = { onView(ViewMode.LIST) }) {
-            Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = "List view", tint = if (view == ViewMode.LIST) on else off)
+        IconButton(onClick = { onView(ViewMode.LIST) }, modifier = Modifier.semantics { this.selected = view == ViewMode.LIST }) {
+            Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = stringResource(R.string.cd_list_view), tint = if (view == ViewMode.LIST) on else off)
         }
-        IconButton(onClick = { onView(ViewMode.GRID) }) {
-            Icon(Icons.Default.GridView, contentDescription = "Grid view", tint = if (view == ViewMode.GRID) on else off)
+        IconButton(onClick = { onView(ViewMode.GRID) }, modifier = Modifier.semantics { this.selected = view == ViewMode.GRID }) {
+            Icon(Icons.Default.GridView, contentDescription = stringResource(R.string.cd_grid_view), tint = if (view == ViewMode.GRID) on else off)
         }
-        IconButton(onClick = { onView(ViewMode.DETAIL) }) {
-            Icon(Icons.Default.ViewAgenda, contentDescription = "Detail view", tint = if (view == ViewMode.DETAIL) on else off)
+        IconButton(onClick = { onView(ViewMode.DETAIL) }, modifier = Modifier.semantics { this.selected = view == ViewMode.DETAIL }) {
+            Icon(Icons.Default.ViewAgenda, contentDescription = stringResource(R.string.cd_detail_view), tint = if (view == ViewMode.DETAIL) on else off)
         }
     }
 }
@@ -250,25 +270,25 @@ fun SelectionBar(
 ) {
     var menu by remember { mutableStateOf(false) }
     TopAppBar(
-        title = { Text("$count selected") },
-        navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = "Cancel selection") } },
+        title = { Text(stringResource(R.string.selected_count, count)) },
+        navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cd_cancel_selection)) } },
         actions = {
-            IconButton(onClick = onSelectAll) { Icon(Icons.Default.SelectAll, contentDescription = "Select all") }
-            IconButton(onClick = onComplete) { Icon(Icons.Default.Done, contentDescription = "Mark done") }
+            IconButton(onClick = onSelectAll) { Icon(Icons.Default.SelectAll, contentDescription = stringResource(R.string.cd_select_all)) }
+            IconButton(onClick = onComplete) { Icon(Icons.Default.Done, contentDescription = stringResource(R.string.cd_mark_done)) }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.AutoMirrored.Filled.Label, contentDescription = "Add a label") }
+                IconButton(onClick = { menu = true }) { Icon(Icons.AutoMirrored.Filled.Label, contentDescription = stringResource(R.string.cd_add_label)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     labels.forEach { l ->
                         DropdownMenuItem(
-                            text = { Text("Add ${l.name}") },
+                            text = { Text(stringResource(R.string.add_label_named, l.name)) },
                             leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(Color(l.color))) },
                             onClick = { menu = false; onLabel(l.name) }
                         )
                     }
                 }
             }
-            IconButton(onClick = onArchive) { Icon(Icons.Default.Archive, contentDescription = "Archive selected") }
-            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Delete selected") }
+            IconButton(onClick = onArchive) { Icon(Icons.Default.Archive, contentDescription = stringResource(R.string.cd_archive_selected)) }
+            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.cd_delete_selected)) }
         }
     )
 }

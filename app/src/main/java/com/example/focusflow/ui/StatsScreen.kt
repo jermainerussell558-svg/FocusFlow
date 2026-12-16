@@ -1,4 +1,11 @@
 package com.example.focusflow.ui
+import androidx.compose.ui.res.stringResource
+import com.example.focusflow.R
+import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalContext
+import com.example.focusflow.Lang
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -50,8 +57,8 @@ private fun formatMinutes(m: Int): String =
     if (m >= 60) "${m / 60}h ${m % 60}m" else "${m}m"
 
 // Streak badges: earned once your longest streak reaches the number of days.
-private data class Badge(val days: Int, val name: String)
-private val badges = listOf(Badge(3, "Warm-up"), Badge(7, "On a roll"), Badge(14, "Locked in"), Badge(30, "Unstoppable"))
+private data class Badge(val days: Int, @StringRes val nameRes: Int)
+private val badges = listOf(Badge(3, R.string.badge_warmup), Badge(7, R.string.badge_roll), Badge(14, R.string.badge_locked), Badge(30, R.string.badge_unstop))
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -61,6 +68,7 @@ fun StatsScreen(vm: StatsViewModel = viewModel()) {
     var coachBusy by remember { mutableStateOf(false) }
     var coachError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
 
     // Only numbers are sent to the AI, never task titles.
     val summary = buildString {
@@ -72,23 +80,23 @@ fun StatsScreen(vm: StatsViewModel = viewModel()) {
 
     val cardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Statistics") }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.statistics)) }) }) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize()
                 .verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("Last 7 days", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.last_7_days), style = MaterialTheme.typography.titleMedium, modifier = Modifier.asHeading())
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard("Focus time", formatMinutes(stats.totalMinutes), Modifier.weight(1f))
-                StatCard("Sessions", "${stats.sessionCount}", Modifier.weight(1f))
-                StatCard("Tasks done", "${stats.tasksCompleted}", Modifier.weight(1f))
+                StatCard(stringResource(R.string.focus_time), formatMinutes(stats.totalMinutes), Modifier.weight(1f))
+                StatCard(stringResource(R.string.sessions), "${stats.sessionCount}", Modifier.weight(1f))
+                StatCard(stringResource(R.string.tasks_done), "${stats.tasksCompleted}", Modifier.weight(1f))
             }
 
             Card(Modifier.fillMaxWidth(), colors = cardColors) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Focus minutes per day", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.focus_minutes_day), style = MaterialTheme.typography.titleSmall, modifier = Modifier.asHeading())
                     Spacer(Modifier.height(16.dp))
                     BarChart(stats.days)
                 }
@@ -105,11 +113,11 @@ fun StatsScreen(vm: StatsViewModel = viewModel()) {
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Text(
-                                if (stats.streak > 0) "${stats.streak}-day streak" else "No streak yet",
+                                if (stats.streak > 0) stringResource(R.string.streak_days, stats.streak) else stringResource(R.string.no_streak),
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                "Longest: ${stats.longestStreak} day(s)",
+                                stringResource(R.string.longest_streak, stats.longestStreak),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -119,13 +127,13 @@ fun StatsScreen(vm: StatsViewModel = viewModel()) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        badges.forEach { BadgePill(it.name, it.days, stats.longestStreak >= it.days) }
+                        badges.forEach { BadgePill(stringResource(it.nameRes), it.days, stats.longestStreak >= it.days) }
                     }
                     val next = badges.firstOrNull { stats.longestStreak < it.days }
                     Text(
-                        if (next == null) "Every badge earned. Keep it going."
-                        else if (stats.streak == 0) "Finish a focus session today to start a streak."
-                        else "${next.days - stats.streak} more day(s) in a row for \"${next.name}\".",
+                        if (next == null) stringResource(R.string.all_badges)
+                        else if (stats.streak == 0) stringResource(R.string.start_streak)
+                        else stringResource(R.string.next_badge, next.days - stats.streak, stringResource(next.nameRes)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -135,7 +143,7 @@ fun StatsScreen(vm: StatsViewModel = viewModel()) {
             // Weekly coaching summary (AI)
             Card(Modifier.fillMaxWidth(), colors = cardColors) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Weekly coaching summary", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.coaching_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.asHeading())
                     coachText?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                     coachError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     OutlinedButton(
@@ -144,9 +152,9 @@ fun StatsScreen(vm: StatsViewModel = viewModel()) {
                                 coachBusy = true
                                 coachError = null
                                 try {
-                                    coachText = withTimeout(25_000) { AiAssist.coach(summary) }
+                                    coachText = withTimeout(25_000) { AiAssist.coach(summary, Lang.aiInstruction(ctx)) }
                                 } catch (e: Exception) {
-                                    coachError = "Could not get a summary: ${e.localizedMessage}"
+                                    coachError = ctx.getString(R.string.coach_error, e.localizedMessage ?: "")
                                 }
                                 coachBusy = false
                             }
@@ -155,10 +163,10 @@ fun StatsScreen(vm: StatsViewModel = viewModel()) {
                     ) {
                         Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (coachBusy) "Thinking..." else if (coachText == null) "Get my summary" else "Refresh")
+                        Text(if (coachBusy) stringResource(R.string.thinking) else if (coachText == null) stringResource(R.string.get_summary) else stringResource(R.string.refresh))
                     }
                     Text(
-                        "Only your focus numbers are sent, never task titles.",
+                        stringResource(R.string.coach_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -182,8 +190,10 @@ private fun StatCard(label: String, value: String, modifier: Modifier) {
 private fun BadgePill(name: String, days: Int, earned: Boolean) {
     val bg = if (earned) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
     val fg = if (earned) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val desc = stringResource(if (earned) R.string.cd_badge_earned else R.string.cd_badge_locked, name, days)
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 12.dp, vertical = 6.dp),
+        Modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 12.dp, vertical = 6.dp)
+            .semantics(mergeDescendants = true) { contentDescription = desc },
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -191,7 +201,7 @@ private fun BadgePill(name: String, days: Int, earned: Boolean) {
             contentDescription = null, modifier = Modifier.size(16.dp), tint = fg
         )
         Spacer(Modifier.width(6.dp))
-        Text("$name \u00B7 $days days", style = MaterialTheme.typography.labelLarge, color = fg)
+        Text(stringResource(R.string.badge_days, name, days), style = MaterialTheme.typography.labelLarge, color = fg)
     }
 }
 
@@ -205,7 +215,8 @@ private fun BarChart(days: List<DayStat>) {
             val barDp = (maxBarDp * day.minutes / maxMinutes).coerceAtLeast(3f)
             val color = if (day.isToday) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            val barDesc = stringResource(R.string.bar_desc, day.label, day.minutes)
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = barDesc }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("${day.minutes}", style = MaterialTheme.typography.labelSmall)
                 Spacer(Modifier.height(4.dp))
                 Box(

@@ -1,4 +1,6 @@
 package com.example.focusflow.ui
+import com.example.focusflow.Lang
+import com.example.focusflow.R
 
 import android.app.Application
 import android.content.Context
@@ -125,12 +127,12 @@ class TimerViewModel(app: Application) : AndroidViewModel(app) {
             record(s.taskId, startedAtMillis, s.focusMinutes * 60)
             FocusGuard.stop(ctx)                 // apps and sounds come back
             if (AppSettings.notifications) TimerAlarm.fire(ctx)
-            Notifier.show(ctx, "Focus session complete", "Nice work. Take a ${s.breakMinutes}-minute break.")
+            Lang.ctx(ctx).let { l -> Notifier.show(ctx, l.getString(R.string.notif_focus_title), l.getString(R.string.notif_focus_text, s.breakMinutes)) }
             _state.value = s.copy(phase = Phase.BREAK, remainingSeconds = s.breakMinutes * 60, running = false)
             start()   // the break starts automatically
         } else {
             if (AppSettings.notifications) TimerAlarm.fire(ctx)
-            Notifier.show(ctx, "Break over", "Ready for another focus session?")
+            Lang.ctx(ctx).let { l -> Notifier.show(ctx, l.getString(R.string.notif_break_title), l.getString(R.string.notif_break_text)) }
             _state.value = s.copy(phase = Phase.FOCUS, remainingSeconds = s.focusMinutes * 60, running = false)
         }
     }

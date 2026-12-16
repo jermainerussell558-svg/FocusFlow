@@ -73,14 +73,14 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                         .awaitResult()
                     SyncManager.requestSync(activityContext)
                 } else {
-                    _message.value = "Unexpected sign-in type."
+                    _message.value = activityContext.getString(R.string.auth_unexpected)
                 }
             } catch (e: GetCredentialCancellationException) {
-                _message.value = "Sign-in cancelled."
+                _message.value = activityContext.getString(R.string.auth_cancelled)
             } catch (e: NoCredentialException) {
-                _message.value = "No Google account available. Check the phone has a Google account, and that the SHA-1 is registered in Firebase."
+                _message.value = activityContext.getString(R.string.auth_no_account)
             } catch (e: Exception) {
-                _message.value = "Sign-in failed: ${e.localizedMessage}"
+                _message.value = activityContext.getString(R.string.auth_failed, e.localizedMessage ?: "")
             } finally {
                 _busy.value = false
             }

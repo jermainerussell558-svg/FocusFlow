@@ -1,4 +1,6 @@
 package com.example.focusflow.ui
+import androidx.compose.ui.res.stringResource
+import com.example.focusflow.R
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,22 +78,22 @@ fun ArchiveScreen(onBack: () -> Unit, vm: TaskViewModel = viewModel()) {
     val items by vm.archived.collectAsState()
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Archive") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } }
+            title = { Text(stringResource(R.string.menu_archive)) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back)) } }
         )
     }) { padding ->
         if (items.isEmpty()) {
             Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Nothing archived yet. Use the archive icon on a task.")
+                Text(stringResource(R.string.archive_empty))
             }
         } else {
             LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
                 items(items, key = { it.id }) { t: Task ->
                     ItemCard(
                         title = t.title,
-                        subtitle = if (t.isDone) "Done" else "Not done",
-                        primaryIcon = Icons.Default.Unarchive, primaryLabel = "Unarchive", onPrimary = { vm.unarchive(t) },
-                        secondaryIcon = Icons.Default.Delete, secondaryLabel = "Move to recycle bin", onSecondary = { vm.delete(t) }
+                        subtitle = if (t.isDone) stringResource(R.string.done) else stringResource(R.string.not_done),
+                        primaryIcon = Icons.Default.Unarchive, primaryLabel = stringResource(R.string.unarchive), onPrimary = { vm.unarchive(t) },
+                        secondaryIcon = Icons.Default.Delete, secondaryLabel = stringResource(R.string.move_to_bin), onSecondary = { vm.delete(t) }
                     )
                 }
             }
@@ -106,28 +108,28 @@ fun RecycleBinScreen(onBack: () -> Unit, vm: TaskViewModel = viewModel()) {
     var confirmEmpty by remember { mutableStateOf(false) }
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Recycle bin") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
-            actions = { TextButton(onClick = { confirmEmpty = true }, enabled = items.isNotEmpty()) { Text("Empty bin") } }
+            title = { Text(stringResource(R.string.recycle_bin)) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back)) } },
+            actions = { TextButton(onClick = { confirmEmpty = true }, enabled = items.isNotEmpty()) { Text(stringResource(R.string.empty_bin)) } }
         )
     }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Text(
-                "Deleted tasks stay here for 30 days, then are removed for good.",
+                stringResource(R.string.bin_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
             if (items.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("The recycle bin is empty.") }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.bin_empty)) }
             } else {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
                     items(items, key = { it.id }) { t: Task ->
                         ItemCard(
                             title = t.title,
-                            subtitle = "Deleted ${shortDate(t.updatedAt)}",
-                            primaryIcon = Icons.Default.Restore, primaryLabel = "Restore", onPrimary = { vm.restore(t) },
-                            secondaryIcon = Icons.Default.DeleteForever, secondaryLabel = "Delete forever", onSecondary = { vm.deleteForever(t) }
+                            subtitle = stringResource(R.string.deleted_on, shortDate(t.updatedAt)),
+                            primaryIcon = Icons.Default.Restore, primaryLabel = stringResource(R.string.restore), onPrimary = { vm.restore(t) },
+                            secondaryIcon = Icons.Default.DeleteForever, secondaryLabel = stringResource(R.string.delete_forever), onSecondary = { vm.deleteForever(t) }
                         )
                     }
                 }
@@ -139,10 +141,10 @@ fun RecycleBinScreen(onBack: () -> Unit, vm: TaskViewModel = viewModel()) {
         AlertDialog(
             containerColor = MaterialTheme.colorScheme.surface,
             onDismissRequest = { confirmEmpty = false },
-            title = { Text("Empty the recycle bin?") },
-            text = { Text("${items.size} task(s) will be deleted forever. This cannot be undone.") },
-            confirmButton = { TextButton(onClick = { vm.emptyBin(); confirmEmpty = false }) { Text("Delete forever") } },
-            dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text("Cancel") } }
+            title = { Text(stringResource(R.string.empty_bin_q)) },
+            text = { Text(stringResource(R.string.empty_bin_msg, items.size)) },
+            confirmButton = { TextButton(onClick = { vm.emptyBin(); confirmEmpty = false }) { Text(stringResource(R.string.delete_forever)) } },
+            dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 }

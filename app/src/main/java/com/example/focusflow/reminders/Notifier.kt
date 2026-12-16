@@ -1,4 +1,6 @@
 package com.example.focusflow.reminders
+import com.example.focusflow.Lang
+import com.example.focusflow.R
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -32,7 +34,7 @@ object Notifier {
         val manager = NotificationManagerCompat.from(context)
         manager.createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_HIGH)
-                .setName("Focus timer")
+                .setName(Lang.ctx(context).getString(R.string.channel_focus_timer))
                 .build()
         )
         val intent = Intent(context, MainActivity::class.java).apply {

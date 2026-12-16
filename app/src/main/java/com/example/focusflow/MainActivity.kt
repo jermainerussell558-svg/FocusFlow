@@ -1,4 +1,20 @@
 package com.example.focusflow
+import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.example.focusflow.guard.TimerAlarm
+import androidx.compose.ui.res.stringResource
+import com.example.focusflow.R
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -56,8 +72,9 @@ import com.example.focusflow.ui.StatsScreen
 import com.example.focusflow.ui.TaskListScreen
 import com.example.focusflow.ui.TimerScreen
 
-enum class Tab(val label: String) {
-    TASKS("Tasks"), FOCUS("Focus"), STATS("Stats"), ACCOUNT("Account"), SETTINGS("Settings")
+enum class Tab(@StringRes val labelRes: Int) {
+    TASKS(R.string.tab_tasks), FOCUS(R.string.tab_focus), STATS(R.string.tab_stats),
+    ACCOUNT(R.string.tab_account), SETTINGS(R.string.tab_settings)
 }
 
 private fun iconFor(tab: Tab): ImageVector = when (tab) {
@@ -69,6 +86,11 @@ private fun iconFor(tab: Tab): ImageVector = when (tab) {
 }
 
 class MainActivity : ComponentActivity() {
+    // Applies the language chosen in Settings (and its left-to-right or right-to-left direction).
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(Lang.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppSettings.load(applicationContext)
@@ -104,8 +126,8 @@ class MainActivity : ComponentActivity() {
                                             NavigationBarItem(
                                                 selected = tab == t,
                                                 onClick = { tab = t },
-                                                icon = { Icon(iconFor(t), contentDescription = t.label) },
-                                                label = { Text(t.label) }
+                                                icon = { Icon(iconFor(t), contentDescription = null) },        // the label below is already read out
+                                                label = { Text(stringResource(t.labelRes)) }
                                             )
                                         }
                                     }
@@ -122,9 +144,34 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                        AlarmFlashOverlay()
                     }
                 }
             }
+        }
+    }
+}
+
+// While the timer alarm rings: a slow, soft colour pulse over the whole screen (about once a second,
+// well inside the safe limit for flashing), plus a Stop button that works from any tab.
+@Composable
+private fun AlarmFlashOverlay() {
+    val ringing by TimerAlarm.ringing.collectAsState()
+    val on by TimerAlarm.flashOn.collectAsState()
+    val alpha by animateFloatAsState(if (ringing && on) 0.30f else 0f, tween(350), label = "alarmFlash")
+    if (alpha > 0f) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = alpha)))
+    }
+    if (ringing) {
+        val label = stringResource(R.string.cd_flash_alarm)
+        Box(
+            Modifier.fillMaxSize().padding(bottom = 120.dp).semantics { liveRegion = LiveRegionMode.Assertive; contentDescription = label },
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Button(
+                onClick = { TimerAlarm.stop() },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+            ) { Text(stringResource(R.string.stop_alarm)) }
         }
     }
 }

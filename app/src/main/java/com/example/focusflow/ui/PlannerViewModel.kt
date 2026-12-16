@@ -1,4 +1,6 @@
 package com.example.focusflow.ui
+import com.example.focusflow.Lang
+import com.example.focusflow.R
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -33,6 +35,7 @@ data class PlannerState(
 // The AI is only asked for one short sentence of advice, and the plan is shown even if that fails.
 class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private val db = AppDatabase.get(app)
+    private val appCtx = app.applicationContext
     private val prefs = app.getSharedPreferences("focusflow_prefs", android.content.Context.MODE_PRIVATE)
 
     private val _state = MutableStateFlow(PlannerState())
@@ -43,12 +46,13 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun clear() { _state.value = PlannerState() }
 
     fun generate(day: LocalDate, startMin: Int, endMin: Int) {
+        val ctx = Lang.ctx(appCtx)          // strings in the language chosen in Settings
         if (day.isBefore(LocalDate.now())) {
-            _state.value = PlannerState(error = "Choose today or a later day.")
+            _state.value = PlannerState(error = ctx.getString(R.string.err_choose_day))
             return
         }
         if (endMin <= startMin) {
-            _state.value = PlannerState(error = "The end of your day must be after the start.")
+            _state.value = PlannerState(error = ctx.getString(R.string.err_end_after_start))
             return
         }
         viewModelScope.launch {
@@ -56,35 +60,35 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val tasks = db.taskDao().getOpenTasks()
                 if (tasks.isEmpty()) {
-                    _state.value = PlannerState(error = "You have no open tasks to plan.")
+                    _state.value = PlannerState(error = ctx.getString(R.string.err_no_tasks))
                     return@launch
                 }
                 val result = DayPlanner.plan(
                     tasks = tasks, day = day, startMin = startMin, endMin = endMin,
                     focusMin = prefs.getInt("focus_min", 25), breakMin = prefs.getInt("break_min", 5),
-                    nowMs = System.currentTimeMillis()
+                    nowMs = System.currentTimeMillis(), ctx = ctx
                 )
                 if (result.blocks.none { it.type == "focus" }) {
-                    _state.value = PlannerState(error = "Nothing fits in that window. Make it longer or pick a later start.")
+                    _state.value = PlannerState(error = ctx.getString(R.string.err_nothing_fits))
                     return@launch
                 }
                 _state.value = PlannerState(
                     blocks = result.blocks, note = result.summary, dueCount = result.dueCount,
-                    message = if (result.skipped.isNotEmpty()) "No room for: ${result.skipped.joinToString(", ")}." else null
+                    message = if (result.skipped.isNotEmpty()) ctx.getString(R.string.msg_no_room, result.skipped.joinToString(", ")) else null
                 )
 
                 // Optional: one sentence of AI advice. If the AI is unavailable, nothing changes.
                 val advice = withTimeoutOrNull(12_000) {
                     runCatching {
                         val list = result.blocks.filter { it.type == "focus" }.joinToString("; ") { "${it.title} (${it.reason})" }
-                        model.generateContent("In one short, encouraging sentence, give a student advice for a day with these focus blocks in order: $list").text
+                        model.generateContent("In one short, encouraging sentence, give a student advice for a day with these focus blocks in order: $list. ${Lang.aiInstruction(ctx)}").text
                     }.getOrNull()
                 }?.trim()
                 if (!advice.isNullOrBlank()) {
                     _state.value = _state.value.copy(note = listOfNotNull(_state.value.note, advice).joinToString("\n\n"))
                 }
             } catch (e: Exception) {
-                _state.value = PlannerState(error = "Could not make a plan: ${e.localizedMessage}")
+                _state.value = PlannerState(error = ctx.getString(R.string.err_plan, e.localizedMessage ?: ""))
             }
         }
     }

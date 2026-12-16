@@ -1,4 +1,6 @@
 package com.example.focusflow.guard
+import com.example.focusflow.Lang
+import com.example.focusflow.R
 
 import android.accessibilityservice.AccessibilityService
 import android.os.Handler
@@ -47,7 +49,7 @@ class FocusGuardService : AccessibilityService() {
             if (remaining <= 0) {
                 sendHome(pkg)
             } else {
-                Toast.makeText(this, "Focus guard: ${remaining / 1000} s of ${labelOf(pkg)} left this session.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, Lang.ctx(this).getString(R.string.guard_left, (remaining / 1000).toInt(), labelOf(pkg)), Toast.LENGTH_SHORT).show()
                 handler.postDelayed({
                     if (current == pkg && FocusGuard.isActive(this)) sendHome(pkg)
                 }, remaining)
@@ -61,7 +63,7 @@ class FocusGuardService : AccessibilityService() {
 
     private fun sendHome(pkg: String) {
         performGlobalAction(GLOBAL_ACTION_HOME)
-        Toast.makeText(this, "Stay focused: ${labelOf(pkg)} is limited during your focus session.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, Lang.ctx(this).getString(R.string.guard_stay, labelOf(pkg)), Toast.LENGTH_SHORT).show()
         current = null
     }
 

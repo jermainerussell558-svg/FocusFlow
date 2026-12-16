@@ -1,4 +1,6 @@
 package com.example.focusflow.ui
+import androidx.compose.ui.res.stringResource
+import com.example.focusflow.R
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,28 +40,28 @@ fun AccountScreen(vm: AuthViewModel = viewModel()) {
     val sync by SyncManager.state.collectAsState()
     val context = LocalContext.current   // the Activity: the account picker needs it
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Account") }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_account)) }) }) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             val u = user
             if (u == null) {
-                Text("Sign in to back up your tasks and sync them across devices.")
+                Text(stringResource(R.string.sign_in_prompt))
                 Button(onClick = { vm.signIn(context) }, enabled = !busy) {
-                    Text(if (busy) "Signing in..." else "Sign in with Google")
+                    Text(if (busy) stringResource(R.string.signing_in) else stringResource(R.string.sign_in_google))
                 }
             } else {
-                Text(u.displayName ?: "Signed in", style = MaterialTheme.typography.titleLarge)
+                Text(u.displayName ?: stringResource(R.string.signed_in), style = MaterialTheme.typography.titleLarge)
                 Text(u.email ?: "", style = MaterialTheme.typography.bodyLarge)
 
                 // Cloud sync status
                 val status = when {
-                    sync.syncing -> "Syncing..."
-                    sync.error != null -> "Sync failed: ${sync.error}"
-                    sync.lastSyncedAt != null -> "Last synced " + Instant.ofEpochMilli(sync.lastSyncedAt!!)
-                        .atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("h:mm a"))
-                    else -> "Not synced yet"
+                    sync.syncing -> stringResource(R.string.syncing)
+                    sync.error != null -> stringResource(R.string.sync_failed, sync.error ?: "")
+                    sync.lastSyncedAt != null -> stringResource(R.string.last_synced, Instant.ofEpochMilli(sync.lastSyncedAt!!)
+                        .atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("h:mm a")))
+                    else -> stringResource(R.string.not_synced)
                 }
                 Text(
                     status,
@@ -69,20 +71,20 @@ fun AccountScreen(vm: AuthViewModel = viewModel()) {
                 )
                 if (sync.localOnly > 0) {
                     Text(
-                        "${sync.localOnly} task(s) on this phone were made before you signed in, so they are not uploaded.",
+                        stringResource(R.string.local_only, sync.localOnly),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedButton(onClick = { SyncManager.uploadExisting(context) }, enabled = !sync.syncing) {
-                        Text("Upload them")
+                        Text(stringResource(R.string.upload_them))
                     }
                 }
                 Button(onClick = { SyncManager.requestSync(context) }, enabled = !sync.syncing) {
                     Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Sync now")
+                    Text(stringResource(R.string.sync_now))
                 }
-                OutlinedButton(onClick = { vm.signOut(context) }) { Text("Sign out") }
+                OutlinedButton(onClick = { vm.signOut(context) }) { Text(stringResource(R.string.sign_out)) }
             }
             message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }

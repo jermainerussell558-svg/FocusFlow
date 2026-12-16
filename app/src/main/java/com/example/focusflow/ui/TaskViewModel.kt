@@ -1,4 +1,6 @@
 package com.example.focusflow.ui
+import androidx.annotation.StringRes
+import com.example.focusflow.R
 
 import android.app.Application
 import android.content.Context
@@ -20,13 +22,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class TaskFilter(val label: String) { ALL("All"), ACTIVE("Active"), DONE("Done") }
+enum class TaskFilter(@StringRes val labelRes: Int) { ALL(R.string.filter_all), ACTIVE(R.string.filter_active), DONE(R.string.done) }
 
-enum class SortMode(val label: String) {
-    SMART("Smart order"),
-    NAME_ASC("Name A\u2013Z"), NAME_DESC("Name Z\u2013A"),
-    MODIFIED_NEW("Modified: newest first"), MODIFIED_OLD("Modified: oldest first"),
-    CREATED_NEW("Created: newest first"), CREATED_OLD("Created: oldest first")
+enum class SortMode(@StringRes val labelRes: Int) {
+    SMART(R.string.sort_smart),
+    NAME_ASC(R.string.sort_name_asc), NAME_DESC(R.string.sort_name_desc),
+    MODIFIED_NEW(R.string.sort_mod_new), MODIFIED_OLD(R.string.sort_mod_old),
+    CREATED_NEW(R.string.sort_cre_new), CREATED_OLD(R.string.sort_cre_old)
 }
 
 enum class ViewMode { LIST, GRID, DETAIL }

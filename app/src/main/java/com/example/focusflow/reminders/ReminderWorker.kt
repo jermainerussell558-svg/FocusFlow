@@ -1,4 +1,6 @@
 package com.example.focusflow.reminders
+import com.example.focusflow.Lang
+import com.example.focusflow.R
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -50,7 +52,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) :
         val manager = NotificationManagerCompat.from(ctx)
         manager.createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_HIGH)
-                .setName("Task reminders")
+                .setName(Lang.ctx(ctx).getString(R.string.channel_task_reminders))
                 .build()
         )
 
@@ -64,7 +66,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) :
 
         val notification = NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle("Task due today")
+            .setContentTitle(Lang.ctx(ctx).getString(R.string.notif_due_today))
             .setContentText(task.title)
             .setContentIntent(pending)
             .setAutoCancel(true)

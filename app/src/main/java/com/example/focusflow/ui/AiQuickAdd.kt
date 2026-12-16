@@ -1,4 +1,10 @@
 package com.example.focusflow.ui
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.stringResource
+import com.example.focusflow.R
+import androidx.compose.ui.platform.LocalContext
+import com.example.focusflow.Lang
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -71,7 +77,7 @@ object AiTaskParser {
             {"tasks":[{"title":"...","labels":["..."],"due":"yyyy-MM-dd HH:mm"}]}
             Rules:
             - One task for each separate thing the note asks for. If the note is a single thing, return one task.
-            - "title" is short and clear.
+            - "title" is short and clear, in the same language as the note.
             - "labels" may only contain names from the label list above. Use an empty list if none fit.
             - "due" is the due date and time in 24-hour local time, or null if the note gives no date.
               If there is a date but no time, use 09:00.
@@ -126,6 +132,7 @@ fun AiQuickAddDialog(
     var results by remember { mutableStateOf<List<ParsedTask>>(emptyList()) }
     var picked by remember { mutableStateOf(setOf<Int>()) }
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
 
     fun ask(input: String) {
         scope.launch {
@@ -136,9 +143,9 @@ fun AiQuickAddDialog(
                 results = list
                 picked = list.indices.toSet()          // everything ticked by default
             } catch (e: TimeoutCancellationException) {
-                errorText = "That took too long. Check your connection and try again."
+                errorText = ctx.getString(R.string.ai_timeout)
             } catch (e: Exception) {
-                errorText = "Could not do that: ${e.localizedMessage}"
+                errorText = ctx.getString(R.string.ai_error, e.localizedMessage ?: "")
             }
             busy = false
         }
@@ -158,39 +165,41 @@ fun AiQuickAddDialog(
     fun listen() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Say your tasks")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, ctx.getString(R.string.voice_prompt))
+            Lang.speechTag(ctx)?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
         }
         try {
             speech.launch(intent)
         } catch (e: ActivityNotFoundException) {
-            errorText = "Voice input is not available on this phone."
+            errorText = ctx.getString(R.string.voice_unavailable)
         }
     }
 
     AlertDialog(
         containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = onDismiss,
-        title = { Text("AI quick add") },
+        title = { Text(stringResource(R.string.ai_quick_add_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it; results = emptyList(); errorText = null },
-                    label = { Text("Type, or tap the mic") },
-                    placeholder = { Text("Finish report Friday 3pm, email Sam tomorrow") },
+                    label = { Text(stringResource(R.string.ai_type_or_mic)) },
+                    placeholder = { Text(stringResource(R.string.ai_placeholder)) },
                     trailingIcon = {
                         IconButton(onClick = { listen() }, enabled = !busy) {
-                            Icon(Icons.Default.Mic, contentDescription = "Speak")
+                            Icon(Icons.Default.Mic, contentDescription = stringResource(R.string.cd_speak))
                         }
                     },
                     minLines = 2,
                     enabled = !busy
                 )
                 Spacer(Modifier.height(12.dp))
-                if (busy) Text("Thinking...")
+                if (busy) Text(stringResource(R.string.thinking))
                 results.forEachIndexed { i, r ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
+                            modifier = Modifier.semantics { contentDescription = r.title },
                             checked = i in picked,
                             onCheckedChange = { picked = if (it) picked + i else picked - i }
                         )
@@ -215,15 +224,15 @@ fun AiQuickAddDialog(
         },
         confirmButton = {
             if (results.isEmpty()) {
-                TextButton(enabled = text.isNotBlank() && !busy, onClick = { ask(text) }) { Text("Ask AI") }
+                TextButton(enabled = text.isNotBlank() && !busy, onClick = { ask(text) }) { Text(stringResource(R.string.ask_ai)) }
             } else {
                 // You always confirm. Nothing from the AI is saved by itself.
                 TextButton(
                     enabled = picked.isNotEmpty(),
                     onClick = { onConfirm(results.filterIndexed { i, _ -> i in picked }) }
-                ) { Text("Add ${picked.size} task(s)") }
+                ) { Text(stringResource(R.string.add_n_tasks, picked.size)) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }

@@ -1,4 +1,8 @@
 package com.example.focusflow.ui
+import androidx.compose.ui.res.stringResource
+import com.example.focusflow.R
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -74,17 +78,17 @@ fun PlannerScreen(onBack: () -> Unit, vm: PlannerViewModel = viewModel()) {
     val day = LocalDate.parse(dayText)
     val today = LocalDate.now()
     val dayLabel = when (day) {
-        today -> "Today"
-        today.plusDays(1) -> "Tomorrow"
+        today -> stringResource(R.string.today)
+        today.plusDays(1) -> stringResource(R.string.tomorrow)
         else -> day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
     }
     val cardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Plan my day") },
+            title = { Text(stringResource(R.string.plan_my_day)) },
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back)) }
             }
         )
     }) { padding ->
@@ -96,14 +100,14 @@ fun PlannerScreen(onBack: () -> Unit, vm: PlannerViewModel = viewModel()) {
             item {
                 Card(Modifier.fillMaxWidth(), colors = cardColors) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Day to plan", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.day_to_plan), style = MaterialTheme.typography.titleSmall, modifier = Modifier.asHeading())
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = day == today, onClick = { dayText = today.toString(); vm.clear() }, label = { Text("Today") })
-                            FilterChip(selected = day == today.plusDays(1), onClick = { dayText = today.plusDays(1).toString(); vm.clear() }, label = { Text("Tomorrow") })
+                            FilterChip(selected = day == today, onClick = { dayText = today.toString(); vm.clear() }, label = { Text(stringResource(R.string.today)) })
+                            FilterChip(selected = day == today.plusDays(1), onClick = { dayText = today.plusDays(1).toString(); vm.clear() }, label = { Text(stringResource(R.string.tomorrow)) })
                             FilterChip(
                                 selected = day != today && day != today.plusDays(1),
                                 onClick = { pickingDay = true },
-                                label = { Text(if (day != today && day != today.plusDays(1)) dayLabel else "Pick a date") }
+                                label = { Text(if (day != today && day != today.plusDays(1)) dayLabel else stringResource(R.string.pick_a_date)) }
                             )
                         }
                     }
@@ -112,10 +116,10 @@ fun PlannerScreen(onBack: () -> Unit, vm: PlannerViewModel = viewModel()) {
             item {
                 Card(Modifier.fillMaxWidth(), colors = cardColors) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Working window", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.working_window), style = MaterialTheme.typography.titleSmall, modifier = Modifier.asHeading())
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            OutlinedButton(onClick = { picking = "start" }) { Text("Start ${clock(startMin)}") }
-                            OutlinedButton(onClick = { picking = "end" }) { Text("End ${clock(endMin)}") }
+                            OutlinedButton(onClick = { picking = "start" }) { Text(stringResource(R.string.start_clock, clock(startMin))) }
+                            OutlinedButton(onClick = { picking = "end" }) { Text(stringResource(R.string.end_clock, clock(endMin))) }
                         }
                     }
                 }
@@ -126,11 +130,11 @@ fun PlannerScreen(onBack: () -> Unit, vm: PlannerViewModel = viewModel()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Planned around your due dates", style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.planned_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.asHeading())
                         }
                         Text(
-                            if (state.blocks.isNotEmpty()) "${state.dueCount} open task(s) have a due date. The earliest deadlines come first."
-                            else "Tasks due before the chosen day come first, then tasks due that day, then your next deadlines. Big tasks like tests and presentations get preparation time in advance.",
+                            if (state.blocks.isNotEmpty()) stringResource(R.string.planned_count, state.dueCount)
+                            else stringResource(R.string.planned_help),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -140,7 +144,7 @@ fun PlannerScreen(onBack: () -> Unit, vm: PlannerViewModel = viewModel()) {
                 Button(onClick = { vm.generate(day, startMin, endMin) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (state.busy) "Planning..." else "Plan $dayLabel")
+                    Text(if (state.busy) stringResource(R.string.planning) else stringResource(R.string.plan_day, dayLabel))
                 }
             }
             if (state.busy) item { CircularProgressIndicator() }
@@ -156,7 +160,7 @@ fun PlannerScreen(onBack: () -> Unit, vm: PlannerViewModel = viewModel()) {
                     )
                 ) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (isFocus) Checkbox(checked = block.picked, onCheckedChange = { vm.toggle(i) })
+                        if (isFocus) Checkbox(checked = block.picked, onCheckedChange = { vm.toggle(i) }, modifier = Modifier.semantics { contentDescription = block.title ?: "" })
                         else Spacer(Modifier.width(48.dp))
                         Column {
                             Text(
@@ -165,7 +169,7 @@ fun PlannerScreen(onBack: () -> Unit, vm: PlannerViewModel = viewModel()) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                if (isFocus) (block.title ?: "Focus") else "Break",
+                                if (isFocus) (block.title ?: stringResource(R.string.focus_word)) else stringResource(R.string.break_word),
                                 style = MaterialTheme.typography.bodyLarge
                             )
                             block.reason?.let {
@@ -203,9 +207,9 @@ fun PlannerScreen(onBack: () -> Unit, vm: PlannerViewModel = viewModel()) {
                         vm.clear()
                     }
                     pickingDay = false
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.ok)) }
             },
-            dismissButton = { TextButton(onClick = { pickingDay = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { pickingDay = false }) { Text(stringResource(R.string.cancel)) } }
         ) { DatePicker(state = dateState) }
     }
 
@@ -215,16 +219,16 @@ fun PlannerScreen(onBack: () -> Unit, vm: PlannerViewModel = viewModel()) {
         AlertDialog(
             containerColor = MaterialTheme.colorScheme.surface,
             onDismissRequest = { picking = null },
-            title = { Text(if (which == "start") "Start of your day" else "End of your day") },
+            title = { Text(if (which == "start") stringResource(R.string.start_of_day) else stringResource(R.string.end_of_day)) },
             text = { TimePicker(state = timeState) },
             confirmButton = {
                 TextButton(onClick = {
                     val minutes = timeState.hour * 60 + timeState.minute
                     if (which == "start") startMin = minutes else endMin = minutes
                     picking = null
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.ok)) }
             },
-            dismissButton = { TextButton(onClick = { picking = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { picking = null }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 }
