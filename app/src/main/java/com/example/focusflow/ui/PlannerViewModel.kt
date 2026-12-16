@@ -1,0 +1,98 @@
+package com.example.focusflow.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.focusflow.data.AppDatabase
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDate
+
+// One block of the plan: a focus session for a task, or a break.
+// "reason" says why the task is in the plan (overdue, due that day, preparing ahead...).
+data class PlanBlock(
+    val start: Long, val end: Long, val type: String, val title: String?,
+    val picked: Boolean = true, val reason: String? = null
+)
+
+data class PlannerState(
+    val busy: Boolean = false,
+    val error: String? = null,
+    val message: String? = null,
+    val blocks: List<PlanBlock> = emptyList(),
+    val note: String? = null,
+    val dueCount: Int = 0          // how many open tasks have a due date
+)
+
+// The plan itself is built by DayPlanner (plain rules, works offline).
+// The AI is only asked for one short sentence of advice, and the plan is shown even if that fails.
+class PlannerViewModel(app: Application) : AndroidViewModel(app) {
+    private val db = AppDatabase.get(app)
+    private val prefs = app.getSharedPreferences("focusflow_prefs", android.content.Context.MODE_PRIVATE)
+
+    private val _state = MutableStateFlow(PlannerState())
+    val state: StateFlow<PlannerState> = _state
+
+    private val model by lazy { Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel("gemini-3.5-flash-lite") }
+
+    fun clear() { _state.value = PlannerState() }
+
+    fun generate(day: LocalDate, startMin: Int, endMin: Int) {
+        if (day.isBefore(LocalDate.now())) {
+            _state.value = PlannerState(error = "Choose today or a later day.")
+            return
+        }
+        if (endMin <= startMin) {
+            _state.value = PlannerState(error = "The end of your day must be after the start.")
+            return
+        }
+        viewModelScope.launch {
+            _state.value = PlannerState(busy = true)
+            try {
+                val tasks = db.taskDao().getOpenTasks()
+                if (tasks.isEmpty()) {
+                    _state.value = PlannerState(error = "You have no open tasks to plan.")
+                    return@launch
+                }
+                val result = DayPlanner.plan(
+                    tasks = tasks, day = day, startMin = startMin, endMin = endMin,
+                    focusMin = prefs.getInt("focus_min", 25), breakMin = prefs.getInt("break_min", 5),
+                    nowMs = System.currentTimeMillis()
+                )
+                if (result.blocks.none { it.type == "focus" }) {
+                    _state.value = PlannerState(error = "Nothing fits in that window. Make it longer or pick a later start.")
+                    return@launch
+                }
+                _state.value = PlannerState(
+                    blocks = result.blocks, note = result.summary, dueCount = result.dueCount,
+                    message = if (result.skipped.isNotEmpty()) "No room for: ${result.skipped.joinToString(", ")}." else null
+                )
+
+                // Optional: one sentence of AI advice. If the AI is unavailable, nothing changes.
+                val advice = withTimeoutOrNull(12_000) {
+                    runCatching {
+                        val list = result.blocks.filter { it.type == "focus" }.joinToString("; ") { "${it.title} (${it.reason})" }
+                        model.generateContent("In one short, encouraging sentence, give a student advice for a day with these focus blocks in order: $list").text
+                    }.getOrNull()
+                }?.trim()
+                if (!advice.isNullOrBlank()) {
+                    _state.value = _state.value.copy(note = listOfNotNull(_state.value.note, advice).joinToString("\n\n"))
+                }
+            } catch (e: Exception) {
+                _state.value = PlannerState(error = "Could not make a plan: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    fun toggle(index: Int) {
+        val blocks = _state.value.blocks.toMutableList()
+        if (index !in blocks.indices) return
+        blocks[index] = blocks[index].copy(picked = !blocks[index].picked)
+        _state.value = _state.value.copy(blocks = blocks)
+    }
+}

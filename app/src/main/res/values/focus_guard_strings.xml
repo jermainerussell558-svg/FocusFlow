@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="focus_guard_description">Lets FocusFlow notice when a limited app opens during a focus session, so it can send you back to the home screen. It does not read what is on your screen.</string>
+</resources>
