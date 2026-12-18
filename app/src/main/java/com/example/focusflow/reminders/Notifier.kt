@@ -1,4 +1,5 @@
 package com.example.focusflow.reminders
+import com.example.focusflow.Prefs
 import com.example.focusflow.Lang
 import com.example.focusflow.R
 
@@ -23,7 +24,7 @@ object Notifier {
     @SuppressLint("MissingPermission")
     fun show(context: Context, title: String, text: String) {
         // The user can turn alerts off in Settings.
-        if (!context.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE)
+        if (!context.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
                 .getBoolean("notifications_enabled", true)) return
 
         if (Build.VERSION.SDK_INT >= 33 &&

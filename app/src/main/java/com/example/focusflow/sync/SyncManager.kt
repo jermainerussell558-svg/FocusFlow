@@ -1,4 +1,5 @@
 package com.example.focusflow.sync
+import com.example.focusflow.Prefs
 
 import android.content.Context
 import com.example.focusflow.data.AppDatabase
@@ -62,7 +63,7 @@ object SyncManager {
 
     // Lets the user choose to upload the tasks that were on the phone before they signed in.
     fun uploadExisting(context: Context) {
-        context.applicationContext.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
             .edit().putLong("sync_since", 0L).apply()
         requestSync(context)
     }
@@ -84,7 +85,7 @@ object SyncManager {
         try {
             val localOnly = withTimeout(60_000) {
                 val db = AppDatabase.get(ctx)
-                val prefs = ctx.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE)
+                val prefs = ctx.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
 
                 // A different Google account signed in on this phone: clear the old account's
                 // tasks and sessions first, so one person's data never lands in another's cloud.

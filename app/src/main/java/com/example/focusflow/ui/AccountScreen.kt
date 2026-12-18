@@ -59,7 +59,7 @@ fun AccountScreen(vm: AuthViewModel = viewModel()) {
                 val status = when {
                     sync.syncing -> stringResource(R.string.syncing)
                     sync.error != null -> stringResource(R.string.sync_failed, sync.error ?: "")
-                    sync.lastSyncedAt != null -> stringResource(R.string.last_synced, Instant.ofEpochMilli(sync.lastSyncedAt!!)
+                    sync.lastSyncedAt != null -> stringResource(R.string.last_synced, Instant.ofEpochMilli(sync.lastSyncedAt ?: 0L)
                         .atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("h:mm a")))
                     else -> stringResource(R.string.not_synced)
                 }

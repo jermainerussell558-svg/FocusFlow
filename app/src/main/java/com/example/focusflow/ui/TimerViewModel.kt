@@ -1,4 +1,5 @@
 package com.example.focusflow.ui
+import com.example.focusflow.Prefs
 import com.example.focusflow.Lang
 import com.example.focusflow.R
 
@@ -37,7 +38,7 @@ data class TimerState(
 class TimerViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx = app.applicationContext
     private val db = AppDatabase.get(app)
-    private val prefs = ctx.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE)
+    private val prefs = ctx.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
 
     // Only unfinished tasks can be picked for a focus session.
     val tasks: StateFlow<List<Task>> = db.taskDao().observeAll()

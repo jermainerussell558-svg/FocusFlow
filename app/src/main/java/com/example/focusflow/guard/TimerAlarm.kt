@@ -1,4 +1,5 @@
 package com.example.focusflow.guard
+import com.example.focusflow.Prefs
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 
@@ -23,6 +24,8 @@ object TimerAlarm {
 
     // Visual alarm: the screen pulses and the camera light blinks about once a second (a slow rate that is safe for
     // people who are sensitive to flashing). flashOn is true during the "bright" half of each second.
+    private const val AUTO_STOP_MS = 20_000L        // the alarm silences itself after 20 seconds
+
     private val _flashOn = MutableStateFlow(false)
     val flashOn: StateFlow<Boolean> = _flashOn
     private var flashing = false
@@ -33,11 +36,11 @@ object TimerAlarm {
     private var vibrator: Vibrator? = null
     private val handler = Handler(Looper.getMainLooper())
 
-    fun mode(c: Context): String = c.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE).getString("alarm_mode", "sound") ?: "sound"
-    fun setMode(c: Context, mode: String) { c.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE).edit().putString("alarm_mode", mode).apply() }
+    fun mode(c: Context): String = c.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE).getString("alarm_mode", "sound") ?: "sound"
+    fun setMode(c: Context, mode: String) { c.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE).edit().putString("alarm_mode", mode).apply() }
 
-    fun flashEnabled(c: Context): Boolean = c.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE).getBoolean("alarm_flash", false)
-    fun setFlash(c: Context, on: Boolean) { c.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE).edit().putBoolean("alarm_flash", on).apply() }
+    fun flashEnabled(c: Context): Boolean = c.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE).getBoolean("alarm_flash", false)
+    fun setFlash(c: Context, on: Boolean) { c.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE).edit().putBoolean("alarm_flash", on).apply() }
 
     private val flashStep = object : Runnable {
         override fun run() {
@@ -88,7 +91,7 @@ object TimerAlarm {
             }
         }
         _ringing.value = true
-        handler.postDelayed({ stop() }, 20_000)                      // stops by itself after 20 seconds
+        handler.postDelayed({ stop() }, AUTO_STOP_MS)                      // stops by itself after 20 seconds
     }
 
     fun stop() {

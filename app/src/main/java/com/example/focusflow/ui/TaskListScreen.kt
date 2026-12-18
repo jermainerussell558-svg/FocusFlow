@@ -1,4 +1,5 @@
 package com.example.focusflow.ui
+import com.example.focusflow.AiConfig
 import androidx.compose.ui.res.stringResource
 import com.example.focusflow.R
 import androidx.compose.ui.platform.LocalContext
@@ -519,7 +520,7 @@ private fun TaskDialog(
                             aiBusy = true
                             aiError = null
                             try {
-                                val made = withTimeout(20_000) { AiAssist.breakdown(title.trim()) }
+                                val made = withTimeout(AiConfig.TASK_TIMEOUT_MS) { AiAssist.breakdown(title.trim()) }
                                 steps = steps + made.map { Subtask(it) }
                             } catch (e: Exception) {
                                 aiError = ctx.getString(R.string.ai_break_error, e.localizedMessage ?: "")

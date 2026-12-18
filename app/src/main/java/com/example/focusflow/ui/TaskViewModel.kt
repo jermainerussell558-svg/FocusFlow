@@ -1,4 +1,5 @@
 package com.example.focusflow.ui
+import com.example.focusflow.Prefs
 import androidx.annotation.StringRes
 import com.example.focusflow.R
 
@@ -22,6 +23,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+// How long a task stays in the Recycle bin before it is removed for good.
+private const val BIN_DAYS = 30L
+
 enum class TaskFilter(@StringRes val labelRes: Int) { ALL(R.string.filter_all), ACTIVE(R.string.filter_active), DONE(R.string.done) }
 
 enum class SortMode(@StringRes val labelRes: Int) {
@@ -44,7 +48,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // Tasks left in the Recycle bin for more than 30 days are removed for good.
         viewModelScope.launch {
-            dao.purgeDeletedBefore(System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000)
+            dao.purgeDeletedBefore(System.currentTimeMillis() - BIN_DAYS * 24 * 60 * 60 * 1000)
         }
     }
 
@@ -62,7 +66,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
 
     // Re-runs whenever tasks, labels or either filter change.
     // Order: unfinished first, then by the heaviest label's importance, then newest.
-    private val prefs = appContext.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE)
+    private val prefs = appContext.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
 
     // How the list is sorted and shown. Both choices are remembered.
     private val _sort = MutableStateFlow(

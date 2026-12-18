@@ -1,4 +1,5 @@
 package com.example.focusflow.guard
+import com.example.focusflow.Prefs
 
 import android.app.NotificationManager
 import android.content.ComponentName
@@ -25,7 +26,7 @@ object FocusGuard {
         "com.instagram.android", "com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.google.android.youtube"
     )
 
-    private fun prefs(c: Context) = c.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE)
+    private fun prefs(c: Context) = c.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
 
     fun enabled(c: Context) = prefs(c).getBoolean("guard_enabled", false)
     fun setEnabled(c: Context, on: Boolean) { prefs(c).edit().putBoolean("guard_enabled", on).apply() }

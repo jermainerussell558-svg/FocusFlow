@@ -1,4 +1,6 @@
 package com.example.focusflow.ui
+import com.example.focusflow.AiConfig
+import com.example.focusflow.Prefs
 import com.example.focusflow.Lang
 import com.example.focusflow.R
 
@@ -36,12 +38,12 @@ data class PlannerState(
 class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private val db = AppDatabase.get(app)
     private val appCtx = app.applicationContext
-    private val prefs = app.getSharedPreferences("focusflow_prefs", android.content.Context.MODE_PRIVATE)
+    private val prefs = app.getSharedPreferences(Prefs.NAME, android.content.Context.MODE_PRIVATE)
 
     private val _state = MutableStateFlow(PlannerState())
     val state: StateFlow<PlannerState> = _state
 
-    private val model by lazy { Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel("gemini-3.5-flash-lite") }
+    private val model by lazy { Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(AiConfig.MODEL) }
 
     fun clear() { _state.value = PlannerState() }
 
@@ -78,7 +80,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 )
 
                 // Optional: one sentence of AI advice. If the AI is unavailable, nothing changes.
-                val advice = withTimeoutOrNull(12_000) {
+                val advice = withTimeoutOrNull(AiConfig.ADVICE_TIMEOUT_MS) {
                     runCatching {
                         val list = result.blocks.filter { it.type == "focus" }.joinToString("; ") { "${it.title} (${it.reason})" }
                         model.generateContent("In one short, encouraging sentence, give a student advice for a day with these focus blocks in order: $list. ${Lang.aiInstruction(ctx)}").text

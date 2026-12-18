@@ -1,4 +1,5 @@
 package com.example.focusflow.ui
+import com.example.focusflow.AiConfig
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.res.stringResource
@@ -59,7 +60,7 @@ data class ParsedTask(val title: String, val labels: List<String>, val dueMillis
 object AiTaskParser {
     private val model by lazy {
         Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
-            modelName = "gemini-3.5-flash-lite",
+            modelName = AiConfig.MODEL,
             generationConfig = generationConfig { responseMimeType = "application/json" }
         )
     }
@@ -139,7 +140,7 @@ fun AiQuickAddDialog(
             busy = true
             errorText = null
             try {
-                val list = withTimeout(20_000) { AiTaskParser.parse(input, labelNames) }
+                val list = withTimeout(AiConfig.TASK_TIMEOUT_MS) { AiTaskParser.parse(input, labelNames) }
                 results = list
                 picked = list.indices.toSet()          // everything ticked by default
             } catch (e: TimeoutCancellationException) {

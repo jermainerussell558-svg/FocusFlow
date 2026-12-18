@@ -2,7 +2,6 @@ package com.example.focusflow.ui
 import androidx.compose.ui.res.stringResource
 import com.example.focusflow.R
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues

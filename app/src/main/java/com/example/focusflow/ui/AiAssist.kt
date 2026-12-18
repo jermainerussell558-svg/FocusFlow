@@ -1,4 +1,5 @@
 package com.example.focusflow.ui
+import com.example.focusflow.AiConfig
 
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
@@ -8,7 +9,7 @@ import org.json.JSONObject
 
 // Extra AI helpers that share the same Gemini connection as AI quick add.
 object AiAssist {
-    private const val MODEL = "gemini-3.5-flash-lite"
+    private const val MODEL = AiConfig.MODEL
 
     // Replies in JSON (used when the app needs to read the answer).
     private val jsonModel by lazy {

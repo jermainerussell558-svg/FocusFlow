@@ -1,4 +1,5 @@
 package com.example.focusflow.reminders
+import com.example.focusflow.Prefs
 import com.example.focusflow.Lang
 import com.example.focusflow.R
 
@@ -40,7 +41,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) :
         val ctx = applicationContext
 
         // The user can turn reminders off in Settings.
-        if (!ctx.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE)
+        if (!ctx.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
                 .getBoolean("notifications_enabled", true)) return
 
         // Android 13+ requires the user to have granted notification permission.

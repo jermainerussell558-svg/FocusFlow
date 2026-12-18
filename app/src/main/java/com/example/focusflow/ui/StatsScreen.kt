@@ -1,4 +1,5 @@
 package com.example.focusflow.ui
+import com.example.focusflow.AiConfig
 import androidx.compose.ui.res.stringResource
 import com.example.focusflow.R
 import androidx.annotation.StringRes
@@ -152,7 +153,7 @@ fun StatsScreen(vm: StatsViewModel = viewModel()) {
                                 coachBusy = true
                                 coachError = null
                                 try {
-                                    coachText = withTimeout(25_000) { AiAssist.coach(summary, Lang.aiInstruction(ctx)) }
+                                    coachText = withTimeout(AiConfig.COACH_TIMEOUT_MS) { AiAssist.coach(summary, Lang.aiInstruction(ctx)) }
                                 } catch (e: Exception) {
                                     coachError = ctx.getString(R.string.coach_error, e.localizedMessage ?: "")
                                 }

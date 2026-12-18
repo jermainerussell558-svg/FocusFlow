@@ -1,4 +1,5 @@
 package com.example.focusflow.ui
+import com.example.focusflow.Prefs
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -19,7 +20,7 @@ object AppSettings {
     var bgImage by mutableStateOf<String?>(null)     // path of the chosen picture, or null
     var notifications by mutableStateOf(true)        // reminders and timer alerts on or off
 
-    private fun prefs(c: Context) = c.getSharedPreferences("focusflow_prefs", Context.MODE_PRIVATE)
+    private fun prefs(c: Context) = c.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
 
     fun load(c: Context) {
         val p = prefs(c)
